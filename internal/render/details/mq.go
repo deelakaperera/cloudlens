@@ -165,13 +165,7 @@ func writeMQUsers(p *page, users any, rabbit bool) {
 // writeMapTags writes the TAGS table of a tag map ({"key": "value"}), the
 // shape Amazon MQ uses.
 func writeMapTags(p *page, tags any) {
-	var rows [][]string
-	if o := obj(tags); o != nil {
-		for _, k := range o.keys {
-			rows = append(rows, []string{k, str(o.get(k))})
-		}
-	}
-	p.tags(0, fmt.Sprintf("TAGS (%d)", len(rows)), rows)
+	writeMapTable(p, "TAGS", tags)
 }
 
 var mqEngines = map[string]string{

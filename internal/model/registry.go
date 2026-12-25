@@ -99,6 +99,14 @@ var Registry = map[string]ResourceMeta{
 		DAO:      &dao.CloudFront{},
 		Renderer: &render.CloudFront{},
 	},
+	internal.LowercaseEKS: {
+		DAO:      &dao.EKS{},
+		Renderer: &render.EKS{},
+	},
+	internal.LowercaseEKSNodegroup: {
+		DAO:      &dao.EKSNodegroup{},
+		Renderer: &render.EKSNodegroup{},
+	},
 	internal.LowercaseEcsCluster: {
 		DAO:      &dao.ECSClusters{},
 		Renderer: &render.EcsClusters{},

@@ -18,14 +18,16 @@ type renderFunc func(p *page, doc any) bool
 // renderers maps a resource name (as passed to the describe view) to its
 // dedicated renderer.
 var renderers = map[string]renderFunc{
-	internal.LowercaseSg:         securityGroups,
-	internal.LowercaseVPC:        vpc,
-	internal.LowercaseSubnet:     subnet,
-	internal.LowercaseEc2:        ec2Instances,
-	internal.LowercaseMQ:         mqBroker,
-	internal.LowercaseRDS:        rdsInstance,
-	internal.LowercaseRDSBackup:  rdsBackup,
-	internal.LowercaseCloudFront: cloudFrontDistribution,
+	internal.LowercaseSg:           securityGroups,
+	internal.LowercaseVPC:          vpc,
+	internal.LowercaseSubnet:       subnet,
+	internal.LowercaseEc2:          ec2Instances,
+	internal.LowercaseMQ:           mqBroker,
+	internal.LowercaseRDS:          rdsInstance,
+	internal.LowercaseRDSBackup:    rdsBackup,
+	internal.LowercaseCloudFront:   cloudFrontDistribution,
+	internal.LowercaseEKS:          eksCluster,
+	internal.LowercaseEKSNodegroup: eksNodegroup,
 }
 
 // Render returns the details page of raw, the describe output of resource.

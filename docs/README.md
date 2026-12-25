@@ -57,6 +57,8 @@ cloudlens
 | [RDS](./#rds)                       | view RDS DB instances, Aurora cluster members included                | `rds`   |
 | [RDS backups](./#rds-backups)       | view RDS DB snapshots and DB cluster snapshots                        | `rds:b` |
 | [CloudFront](./#cloudfront)         | view CloudFront (CDN) distributions and copy their domain name        | `cloudfront` |
+| [EKS](./#eks)                       | view EKS clusters                                                     | `eks`   |
+| [EKS node groups](./#eks-node-groups) | view EKS managed node groups (compute)                              | `eks:n` |
 
 ### GCP Features
 
@@ -239,6 +241,22 @@ Press `c` to copy the selected distribution's CloudFront domain name to the clip
 Press Enter to view a distribution's details: identity, status and settings (price class, HTTP versions, IPv6, default root object, WAF web ACL, running invalidations), alternate domain names, viewer certificate, each origin (type, protocol and ports, origin access control or identity, Origin Shield, timeouts, custom header names; header values are left out because they are often a shared secret with the origin), origin groups, cache behaviors (path, origin, viewer protocol, allowed methods, cache policy, compression, CloudFront Functions and Lambda@Edge), custom error responses, geo restriction, standard logging and tags. Press `j` to switch to the raw JSON and back.
 
 CloudFront is a global service: cloudlens always calls its API in `us-east-1` (`cn-northwest-1` for China regions), so the list is the same whichever region is selected, and switching regions lists the same distributions again. CloudFront is a LocalStack Pro service: with the community edition (`--localstack`), the list stays empty and the status bar shows the error.
+
+### EKS
+
+To view <mark style="color:orange;">EKS clusters</mark>, enter `eks` in the command prompt. The list shows each cluster's name, status, Kubernetes version, platform version (`eks.7`), API server endpoint (shortened: `A95FBC0B….gr7.us-east-1`; the details have the full URL), VPC, number of managed node groups (`?` when they could not be listed) and creation time. Sort with `Shift+N` (name), `Shift+S` (status), `Shift+V` (version), `Shift+G` (node groups) and `Shift+T` (created).
+
+Press Enter to view a cluster's details: status, versions, support type, cluster role and ARN; the API server endpoint with its public access (and allowed CIDRs) and private access, the OIDC issuer and the authentication mode; networking (VPC, subnets, security groups, cluster security group, service CIDR); control plane logging (enabled and disabled log types); secrets encryption; EKS Auto Mode (when on); health issues; and tags. Press `j` to switch to the raw JSON and back.
+
+Press `n` on a cluster to view its managed node groups.
+
+EKS is a LocalStack Pro service: with the community edition (`--localstack`), the list stays empty and the status bar shows the error.
+
+### EKS node groups
+
+To view the <mark style="color:orange;">managed node groups</mark> (the compute of EKS clusters) of every cluster in the region, enter `eks:n` (or `nodegroups`, `ng`) in the command prompt; press `n` in the EKS view to see only those of the selected cluster. The list shows each node group's name, cluster, status, capacity type (`ON_DEMAND`, `SPOT`), instance types (the first one and how many more, `m6i.large (+1)`), AMI type, desired, minimum and maximum size, Kubernetes version, AMI release version and creation time. Sort with `Shift+N` (name), `Shift+L` (cluster), `Shift+S` (status), `Shift+Y` (capacity), `Shift+I` (instance types), `Shift+A` (AMI type), `Shift+V` (version) and `Shift+T` (created).
+
+Press Enter to view a node group's details: status, capacity type, instance and AMI types, disk size, versions and ARN; scaling (desired, minimum, maximum, max unavailable during updates, node auto repair); the node role, launch template, Auto Scaling groups and subnets; remote (SSH) access; Kubernetes labels and taints; health issues; and tags. Press `j` to switch to the raw JSON and back.
 
 ## GCP Resources
 

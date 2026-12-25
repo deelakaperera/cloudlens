@@ -155,6 +155,14 @@ func (h *Help) showServices() model.MenuHints {
 				Mnemonic:    "cloudfront",
 				Description: "View CloudFront distributions (CDN; aliases cf, cdn)",
 			},
+			{
+				Mnemonic:    "eks",
+				Description: "View EKS clusters (n: node groups)",
+			},
+			{
+				Mnemonic:    "eks:n",
+				Description: "View EKS managed node groups (alias nodegroups, ng)",
+			},
 		}
 
 	case internal.GCP:

@@ -64,6 +64,12 @@ func coreViewers(vv MetaViewers) {
 	vv[internal.LowercaseCloudFront] = MetaViewer{
 		viewerFn: NewCloudFront,
 	}
+	vv[internal.LowercaseEKS] = MetaViewer{
+		viewerFn: NewEKS,
+	}
+	vv[internal.LowercaseEKSNodegroup] = MetaViewer{
+		viewerFn: NewEKSNodegroup,
+	}
 	vv[internal.LowercaseStorage] = MetaViewer{
 		viewerFn: NewStorage,
 	}

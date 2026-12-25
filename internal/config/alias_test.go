@@ -70,3 +70,30 @@ func TestCloudFrontAliases(t *testing.T) {
 		assert.False(t, ok, "%s is an AWS resource", alias)
 	}
 }
+
+func TestEKSAliases(t *testing.T) {
+	a := NewAliases()
+	a.loadDefaultAliases(internal.AWS)
+	for alias, want := range map[string]string{
+		"eks":        internal.LowercaseEKS,
+		"EKS":        internal.LowercaseEKS,
+		"eks:n":      internal.LowercaseEKSNodegroup,
+		"EKS:N":      internal.LowercaseEKSNodegroup,
+		"nodegroups": internal.LowercaseEKSNodegroup,
+		"ng":         internal.LowercaseEKSNodegroup,
+	} {
+		res, ok := a.Get(alias)
+		assert.True(t, ok, alias)
+		assert.Equal(t, want, res, alias)
+	}
+	// "n" stays the "no" answer of prompts, not a resource.
+	_, ok := a.Get("n")
+	assert.False(t, ok)
+
+	g := NewAliases()
+	g.loadDefaultAliases(internal.GCP)
+	for _, alias := range []string{"eks", "eks:n", "nodegroups", "ng"} {
+		_, ok := g.Get(alias)
+		assert.False(t, ok, "%s is an AWS resource", alias)
+	}
+}

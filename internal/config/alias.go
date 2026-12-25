@@ -149,6 +149,8 @@ func (a *Aliases) loadDefaultAliases(cloud string) {
 		a.declare(internal.LowercaseRDS, internal.UppercaseRDS, internal.LowercaseRDSDB)
 		a.declare(internal.LowercaseRDSBackup, internal.UppercaseRDSBackup, internal.LowercaseRDSSnap, internal.LowercaseDBBackups)
 		a.declare(internal.LowercaseCloudFront, internal.UppercaseCloudFront, internal.LowercaseCF, internal.UppercaseCF, internal.LowercaseCDN, internal.UppercaseCDN)
+		a.declare(internal.LowercaseEKS, internal.UppercaseEKS)
+		a.declare(internal.LowercaseEKSNodegroup, internal.UppercaseEKSNodegroup, internal.LowercaseNodegroups, internal.LowercaseNG)
 	case internal.GCP:
 		a.declare(internal.LowercaseStorage, internal.UppercaseStorage)
 		a.declare(internal.LowerVmInstance, internal.UppercaseVmInstance)
