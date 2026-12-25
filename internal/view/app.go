@@ -364,6 +364,11 @@ func (a *App) suggestCommand() model.SuggestionFunc {
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
+	// While a prompt is open, typed letters are text. In tcell v2.13 a typed
+	// 'C' is tcell.KeyCtrlC, so without this a query with a capital C quits.
+	if evt.Key() == tcell.KeyRune && a.InCmdMode() {
+		return evt
+	}
 	if k, ok := a.HasAction(ui.AsKey(evt)); ok && !a.Content.IsTopDialog() {
 		return k.Action(evt)
 	}

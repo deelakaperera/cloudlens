@@ -20,6 +20,8 @@ func NewSubnet(resource string) ResourceViewer {
 func (sn *Subnet) bindKeys(aa ui.KeyActions) {
 	aa.Add(ui.KeyActions{
 		ui.KeyShiftI:    ui.NewKeyAction("Sort Subnet-Id", sn.GetTable().SortColCmd("Subnet-Id", true), true),
+		ui.KeyShiftN:    ui.NewKeyAction("Sort Name", sn.GetTable().SortColCmd("Name", true), true),
+		ui.KeyShiftV:    ui.NewKeyAction("Sort VPC-Id", sn.GetTable().SortColCmd("VPC-Id", true), true),
 		ui.KeyShiftS:    ui.NewKeyAction("Sort Subnet-State", sn.GetTable().SortColCmd("Subnet-State", true), true),
 		tcell.KeyEscape: ui.NewKeyAction("Back", sn.App().PrevCmd, false),
 		tcell.KeyEnter:  ui.NewKeyAction("View", sn.enterCmd, true),

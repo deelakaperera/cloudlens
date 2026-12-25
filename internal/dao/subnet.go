@@ -24,7 +24,9 @@ func (sn *Subnet) List(ctx context.Context) ([]Object, error) {
 	if !ok {
 		log.Err(fmt.Errorf("conversion err: Expected awsV2.Config but got %v", cfg))
 	}
-	vpcId := fmt.Sprintf("%v", ctx.Value(internal.VpcId))
+	// VpcId is set only when drilling down from the VPC view. Opened with
+	// :subnet there is none, and the list must not filter by VPC.
+	vpcId, _ := ctx.Value(internal.VpcId).(string)
 	subnets := aws.GetSubnets(cfg, vpcId)
 	objs := make([]Object, len(subnets))
 	for i, obj := range subnets {

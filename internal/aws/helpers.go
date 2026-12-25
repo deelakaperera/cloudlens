@@ -1,6 +1,11 @@
 package aws
 
-import "sort"
+import (
+	"sort"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
+)
 
 func GetAllRegions() []string {
 	regions := []string{
@@ -12,4 +17,16 @@ func GetAllRegions() []string {
 
 	sort.Strings(regions)
 	return regions
+}
+
+// NameTag returns the value of the EC2 "Name" tag, the name the AWS console
+// shows for a resource. It returns "" when the tag is absent. Tag keys are
+// case-sensitive, so a "name" tag is not the Name tag.
+func NameTag(tags []types.Tag) string {
+	for _, t := range tags {
+		if aws.ToString(t.Key) == "Name" {
+			return aws.ToString(t.Value)
+		}
+	}
+	return ""
 }

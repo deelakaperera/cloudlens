@@ -23,6 +23,7 @@ func NewVPC(resource string) ResourceViewer {
 func (v *VPC) bindKeys(aa ui.KeyActions) {
 	aa.Add(ui.KeyActions{
 		ui.KeyShiftI:    ui.NewKeyAction("Sort VPC-Id", v.GetTable().SortColCmd("VPC-Id", true), true),
+		ui.KeyShiftN:    ui.NewKeyAction("Sort Name", v.GetTable().SortColCmd("Name", true), true),
 		ui.KeyShiftS:    ui.NewKeyAction("Sort VPC-State", v.GetTable().SortColCmd("VPC-State", true), true),
 		tcell.KeyEscape: ui.NewKeyAction("Back", v.App().PrevCmd, false),
 		tcell.KeyEnter:  ui.NewKeyAction("View", v.enterCmd, true),
@@ -44,14 +45,24 @@ func (v *VPC) enterCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-func (iamug *VPC) subnetCmd(evt *tcell.EventKey) *tcell.EventKey {
-	vpcId := iamug.GetTable().GetSelectedItem()
+func (v *VPC) subnetCmd(evt *tcell.EventKey) *tcell.EventKey {
+	vpcId := v.GetTable().GetSelectedItem()
 	if vpcId != "" {
-		sn := NewSubnet("subnet")
-		ctx := context.WithValue(iamug.App().GetContext(), internal.VpcId, vpcId)
-		iamug.App().SetContext(ctx)
-		iamug.App().Flash().Info("VPC ID: " + vpcId)
-		iamug.App().inject(sn)
+		v.showSubnets(vpcId)
 	}
 	return nil
+}
+
+// showSubnets opens the subnet view filtered to vpcId. The VPC id is scoped to
+// that view only: the app context is restored afterwards, so a later :subnet
+// command still lists every subnet in the region.
+func (v *VPC) showSubnets(vpcId string) {
+	app := v.App()
+	prev := app.GetContext()
+	app.SetContext(context.WithValue(prev, internal.VpcId, vpcId))
+	defer app.SetContext(prev)
+	app.Flash().Info("VPC ID: " + vpcId)
+	if err := app.inject(NewSubnet("subnet")); err != nil {
+		app.Flash().Err(err)
+	}
 }

@@ -20,6 +20,7 @@ func extractApp(ctx context.Context) (*App, error) {
 
 func describeResource(app *App, m ui.Tabular, resource, path string) {
 	v := NewLiveView(app, "Describe", model.NewDescribe(resource, path))
+	v.resource = resource
 	if err := app.inject(v); err != nil {
 		app.Flash().Err(err)
 	}

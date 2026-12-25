@@ -103,6 +103,7 @@ type ImageResp struct {
 
 type VpcResp struct {
 	VpcId           string
+	Name            string
 	OwnerId         string
 	CidrBlock       string
 	InstanceTenancy string
@@ -120,6 +121,8 @@ type LambdaResp struct {
 
 type SubnetResp struct {
 	SubnetId         string
+	Name             string
+	VpcId            string
 	OwnerId          string
 	CidrBlock        string
 	AvailabilityZone string

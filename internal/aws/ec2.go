@@ -241,9 +241,10 @@ func GetVPCs(cfg aws.Config) []VpcResp {
 	var vpcs []VpcResp
 	for _, v := range result.Vpcs {
 		vpc := VpcResp{
-			VpcId:           *v.VpcId,
-			OwnerId:         *v.OwnerId,
-			CidrBlock:       *v.CidrBlock,
+			VpcId:           aws.ToString(v.VpcId),
+			Name:            NameTag(v.Tags),
+			OwnerId:         aws.ToString(v.OwnerId),
+			CidrBlock:       aws.ToString(v.CidrBlock),
 			InstanceTenancy: string(v.InstanceTenancy),
 			State:           string(v.State),
 		}
@@ -265,31 +266,38 @@ func GetSingleVPC(cfg aws.Config, vpcId string) string {
 	return string(vpcString)
 }
 
+// GetSubnets lists the subnets in the region. A non-empty vpcId limits the
+// list to that VPC; an empty one lists every subnet.
 func GetSubnets(cfg aws.Config, vpcId string) []SubnetResp {
 	ec2Serv := ec2.NewFromConfig(cfg)
-	result, err := ec2Serv.DescribeSubnets(context.Background(),
-		&ec2.DescribeSubnetsInput{
-			Filters: []types.Filter{
-				{
-					Name:   aws.String("vpc-id"),
-					Values: []string{(vpcId)},
-				},
+	input := &ec2.DescribeSubnetsInput{}
+	if vpcId != "" {
+		input.Filters = []types.Filter{
+			{
+				Name:   aws.String("vpc-id"),
+				Values: []string{vpcId},
 			},
-		})
-	if err != nil {
-		log.Info().Msg(fmt.Sprintf("Error in fetching Subnets. err: %v", err))
-		return nil
+		}
 	}
 	var subnets []SubnetResp
-	for _, s := range result.Subnets {
-		subnet := SubnetResp{
-			SubnetId:         *s.SubnetId,
-			OwnerId:          *s.OwnerId,
-			CidrBlock:        *s.CidrBlock,
-			AvailabilityZone: *s.AvailabilityZone,
-			State:            string(s.State),
+	paginator := ec2.NewDescribeSubnetsPaginator(ec2Serv, input)
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(context.Background())
+		if err != nil {
+			log.Info().Msg(fmt.Sprintf("Error in fetching Subnets. err: %v", err))
+			return subnets
 		}
-		subnets = append(subnets, subnet)
+		for _, s := range page.Subnets {
+			subnets = append(subnets, SubnetResp{
+				SubnetId:         aws.ToString(s.SubnetId),
+				Name:             NameTag(s.Tags),
+				VpcId:            aws.ToString(s.VpcId),
+				OwnerId:          aws.ToString(s.OwnerId),
+				CidrBlock:        aws.ToString(s.CidrBlock),
+				AvailabilityZone: aws.ToString(s.AvailabilityZone),
+				State:            string(s.State),
+			})
+		}
 	}
 	return subnets
 }
@@ -301,6 +309,10 @@ func GetSingleSubnet(cfg aws.Config, sId string) string {
 	})
 	if err != nil {
 		log.Info().Msg(fmt.Sprintf("Error in fetching Subnet: %s, err: %v", sId, err))
+		return ""
+	}
+	if len(result.Subnets) == 0 {
+		log.Info().Msg(fmt.Sprintf("Subnet not found: %s", sId))
 		return ""
 	}
 	subnetString, err := json.MarshalIndent(result.Subnets[0], "", " ")

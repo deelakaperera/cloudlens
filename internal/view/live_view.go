@@ -2,7 +2,6 @@ package view
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/atotto/clipboard"
@@ -10,6 +9,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/one2nc/cloudlens/internal"
 	"github.com/one2nc/cloudlens/internal/model"
+	"github.com/one2nc/cloudlens/internal/render/details"
 	"github.com/one2nc/cloudlens/internal/ui"
 	"github.com/rs/zerolog/log"
 	"github.com/sahilm/fuzzy"
@@ -21,31 +21,36 @@ const liveViewTitleFmt = "[fg:bg:b] %s([hilite:bg:b]%s[fg:bg:-])[fg:bg:-] "
 type LiveView struct {
 	*tview.Flex
 
-	title                     string
-	model                     model.ResourceViewer
-	text                      *tview.TextView
-	actions                   ui.KeyActions
-	app                       *App
-	cmdBuff                   *model.FishBuff
-	currentRegion, maxRegions int
-	cancel                    context.CancelFunc
-	fullScreen                bool
-	managedField              bool
-	autoRefresh               bool
+	title        string
+	resource     string
+	model        model.ResourceViewer
+	text         *tview.TextView
+	actions      ui.KeyActions
+	app          *App
+	cmdBuff      *model.FishBuff
+	search       ui.TextSearch
+	raw          string
+	content      string
+	cancel       context.CancelFunc
+	fullScreen   bool
+	managedField bool
+	autoRefresh  bool
+	// details shows the rendered details instead of the raw JSON.
+	details bool
+	// failed is set while the view shows a describe error instead of content.
+	failed bool
 }
 
 // NewLiveView returns a live viewer.
 func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
 	v := LiveView{
-		Flex:          tview.NewFlex(),
-		text:          tview.NewTextView(),
-		app:           app,
-		title:         title,
-		actions:       make(ui.KeyActions),
-		currentRegion: 0,
-		maxRegions:    0,
-		cmdBuff:       model.NewFishBuff('/', model.FilterBuffer),
-		model:         m,
+		Flex:    tview.NewFlex(),
+		text:    tview.NewTextView(),
+		app:     app,
+		title:   title,
+		actions: make(ui.KeyActions),
+		cmdBuff: model.NewFishBuff('/', model.FilterBuffer),
+		model:   m,
 	}
 	v.AddItem(v.text, 0, 1, true)
 
@@ -63,15 +68,13 @@ func (v *LiveView) Init(_ context.Context) error {
 	v.SetTitleColor(tcell.ColorAqua)
 	v.SetInputCapture(v.keyboard)
 	v.SetBorderPadding(0, 0, 1, 1)
-	// v.updateTitle()
 
-	v.app.Prompt().SetModel(v.cmdBuff)
 	v.cmdBuff.AddListener(v)
 
 	v.bindKeys()
 	v.SetInputCapture(v.keyboard)
 	v.model.AddListener(v)
-	v.SetTitle(v.model.GetPath())
+	v.updateTitle()
 	return nil
 }
 
@@ -82,42 +85,82 @@ func (v *LiveView) InCmdMode() bool {
 
 // ResourceFailed notifies when their is an issue.
 func (v *LiveView) ResourceFailed(err error) {
+	v.failed = true
 	v.text.SetTextAlign(tview.AlignCenter)
 	x, _, w, _ := v.GetRect()
 	v.text.SetText(cowTalk(err.Error(), x+w))
 }
 
-// ResourceChanged notifies when the filter changes.
-func (v *LiveView) ResourceChanged(lines []string, matches fuzzy.Matches) {
+// ResourceChanged notifies when the described resource changes.
+func (v *LiveView) ResourceChanged(lines []string, _ fuzzy.Matches) {
+	raw := strings.Join(lines, "\n")
 	v.app.QueueUpdateDraw(func() {
-		v.text.SetTextAlign(tview.AlignLeft)
-		v.maxRegions = len(matches)
-		ll := make([]string, len(lines))
-		copy(ll, lines)
-		for i, m := range matches {
-			loc, line := m.MatchedIndexes, ll[m.Index]
-			ll[m.Index] = line[:loc[0]] + `<<<"search_` + strconv.Itoa(i) + `">>>` + line[loc[0]:loc[1]] + `<<<"">>>` + line[loc[1]:]
-		}
-
-		if v.text.GetText(true) == "" {
-			v.text.ScrollToBeginning()
-		}
-
-		v.text.SetText(strings.Join(ll, "\n"))
-		v.text.Highlight()
-		if v.currentRegion < v.maxRegions {
-			v.text.Highlight("search_" + strconv.Itoa(v.currentRegion))
-			v.text.ScrollToHighlight()
-		}
+		v.update(raw)
 	})
 }
 
-// BufferChanged indicates the buffer was changed.
-func (v *LiveView) BufferChanged(_, _ string) {}
+// update shows newly described JSON in the current mode.
+func (v *LiveView) update(raw string) {
+	v.failed = false
+	v.text.SetTextAlign(tview.AlignLeft)
+	if v.text.GetText(true) == "" {
+		v.text.ScrollToBeginning()
+	}
+	v.raw = raw
+	v.setContent(v.display(raw))
+}
 
-// BufferCompleted indicates input was accepted.
-func (v *LiveView) BufferCompleted(text, _ string) {
-	v.model.Filter(text)
+// display returns the text to show for the described JSON in the current
+// mode: the JSON itself, or its rendered details.
+func (v *LiveView) display(raw string) string {
+	if v.details {
+		return details.Render(v.resource, raw)
+	}
+	return raw
+}
+
+// setContent sets the plain text on display. The '/' search runs over it, so
+// a view that shows another form of the resource passes that text here.
+func (v *LiveView) setContent(text string) {
+	v.content = text
+	v.render(false)
+}
+
+// render redraws the content with the search matches highlighted. scroll
+// brings the current match into view.
+func (v *LiveView) render(scroll bool) {
+	v.text.SetText(v.search.Markup(v.content))
+	if v.search.Current() < 0 {
+		v.text.Highlight()
+	} else {
+		v.text.Highlight(ui.SearchRegion)
+		if scroll {
+			v.text.ScrollToHighlight()
+		}
+	}
+	v.updateTitle()
+}
+
+func (v *LiveView) updateTitle() {
+	title := v.model.GetPath()
+	if v.details {
+		// No color tags: derailed/tview draws a stray "…" on any title that has them.
+		title += " <details>"
+	}
+	if q := v.search.Query(); q != "" {
+		title += " " + ui.QueryTitle(q, v.search.Current()+1, v.search.Count())
+	}
+	v.SetTitle(title)
+}
+
+// BufferChanged searches as the query is typed.
+func (v *LiveView) BufferChanged(_, _ string) {
+	v.queueSearch()
+}
+
+// BufferCompleted searches once the query is accepted or cleared.
+func (v *LiveView) BufferCompleted(_, _ string) {
+	v.queueSearch()
 }
 
 // BufferActive indicates the buff activity changed.
@@ -125,26 +168,35 @@ func (v *LiveView) BufferActive(state bool, k model.BufferKind) {
 	v.app.BufferActive(state, k)
 }
 
+// queueSearch applies the query on the UI goroutine: buffer events can also
+// fire from the buffer's key-entry timer goroutine. Queued updates may run out
+// of order, so each one reads the buffer's current text.
+func (v *LiveView) queueSearch() {
+	v.app.QueueUpdateDraw(func() {
+		v.applySearch(v.cmdBuff.GetText())
+	})
+}
+
+// applySearch highlights the matches of q and scrolls to the first one.
+func (v *LiveView) applySearch(q string) {
+	if q == v.search.Query() {
+		return
+	}
+	v.search.SetQuery(q)
+	v.render(true)
+}
+
 func (v *LiveView) bindKeys() {
 	v.actions.Set(ui.KeyActions{
-		//tcell.KeyEnter:  ui.NewSharedKeyAction("Filter", v.filterCmd, false),
 		tcell.KeyEscape: ui.NewKeyAction("Back", v.resetCmd, false),
-		// tcell.KeyCtrlS:  ui.NewKeyAction("Save", v.saveCmd, false),
-		// ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(v.app.Flash(), v.text), true),
-		ui.KeyF: ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
-		ui.KeyR: ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
-		ui.KeyC: ui.NewKeyAction("Copy Json", v.copyJson, true),
-		//ui.KeyN:         ui.NewKeyAction("Next Match", v.nextCmd, true),
-		//ui.KeyShiftN:    ui.NewKeyAction("Prev Match", v.prevCmd, true),
-		//ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", v.activateCmd, false),
-		//tcell.KeyDelete: ui.NewSharedKeyAction("Erase", v.eraseCmd, false),
+		ui.KeySlash:     ui.NewKeyAction("Search", v.activateCmd, true),
+		ui.KeyN:         ui.NewKeyAction("Next Match", v.nextCmd, true),
+		ui.KeyShiftN:    ui.NewKeyAction("Prev Match", v.prevCmd, true),
+		ui.KeyV:         ui.NewKeyAction("Toggle Details", v.toggleDetailsCmd, true),
+		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
+		ui.KeyR:         ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
+		ui.KeyC:         ui.NewKeyAction("Copy Json", v.copyJson, true),
 	})
-
-	// if v.title == "YAML" {
-	// 	v.actions.Add(ui.KeyActions{
-	// 		ui.KeyM: ui.NewKeyAction("Toggle ManagedFields", v.toggleManagedCmd, true),
-	// 	})
-	// }
 }
 
 // ToggleRefreshCmd is used for pausing the refreshing of data on config map and secrets.
@@ -169,9 +221,12 @@ func (v *LiveView) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 	return evt
 }
 
+// copyJson copies the resource JSON as described, without search markup.
 func (v *LiveView) copyJson(evt *tcell.EventKey) *tcell.EventKey {
-	copiedText := v.text.GetText(true)
-	clipboard.WriteAll(copiedText)
+	if err := clipboard.WriteAll(v.raw); err != nil {
+		v.app.Flash().Err(err)
+		return nil
+	}
 	v.app.Flash().Info("Text Copied to Clipboard.")
 	return nil
 }
@@ -208,8 +263,10 @@ func (v *LiveView) Start() {
 	}
 }
 
+// defaultCtx derives from the app context: describe DAOs read the cloud
+// session from it, and without one auto-refresh blanks the view.
 func (v *LiveView) defaultCtx() context.Context {
-	return context.WithValue(context.Background(), internal.KeyFactory, v.app)
+	return context.WithValue(v.app.GetContext(), internal.KeyFactory, v.app)
 }
 
 // Stop terminates the updater.
@@ -259,78 +316,70 @@ func (v *LiveView) toggleFullScreenCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-func (v *LiveView) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if v.cmdBuff.Empty() {
+// toggleDetailsCmd switches between the raw JSON and the rendered details.
+// The '/' search stays active and runs over the text now shown. Details are
+// not wrapped, so their tables stay aligned; Left/Right scroll them.
+func (v *LiveView) toggleDetailsCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if v.app.InCmdMode() {
 		return evt
 	}
-
-	v.currentRegion++
-	if v.currentRegion >= v.maxRegions {
-		v.currentRegion = 0
+	v.details = !v.details
+	v.text.SetWrap(!v.details)
+	if v.failed {
+		// Keep the error on screen; the next successful load uses the new mode.
+		v.updateTitle()
+		return nil
 	}
-	v.text.Highlight("search_" + strconv.Itoa(v.currentRegion))
-	v.text.ScrollToHighlight()
-	// v.updateTitle()
+	v.text.ScrollToBeginning()
+	v.setContent(v.display(v.raw))
+	if v.search.Current() >= 0 {
+		v.text.ScrollToHighlight()
+	}
 
 	return nil
 }
 
-func (v *LiveView) prevCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if v.cmdBuff.Empty() {
-		return evt
-	}
-
-	v.currentRegion--
-	if v.currentRegion < 0 {
-		v.currentRegion = v.maxRegions - 1
-	}
-	v.text.Highlight("search_" + strconv.Itoa(v.currentRegion))
-	v.text.ScrollToHighlight()
-	// v.updateTitle()
-
-	return nil
-}
-
-func (v *LiveView) filterCmd(evt *tcell.EventKey) *tcell.EventKey {
-	v.model.Filter(v.cmdBuff.GetText())
-	v.cmdBuff.SetActive(false)
-	// v.updateTitle()
-
-	return nil
-}
-
+// activateCmd opens the prompt to search the text, vim-style.
 func (v *LiveView) activateCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if v.app.InCmdMode() {
 		return evt
 	}
 	v.app.ResetPrompt(v.cmdBuff)
+	// Redraw the prompt: it keeps listening while hidden, so it may hold stale text.
+	v.cmdBuff.SetText(v.cmdBuff.GetText(), "")
 
 	return nil
 }
 
-func (v *LiveView) eraseCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if !v.cmdBuff.IsActive() {
+func (v *LiveView) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if v.search.Query() == "" {
+		return evt
+	}
+	v.search.Next()
+	v.render(true)
+
+	return nil
+}
+
+func (v *LiveView) prevCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if v.search.Query() == "" {
+		return evt
+	}
+	v.search.Prev()
+	v.render(true)
+
+	return nil
+}
+
+// resetCmd drops an active search before it means "Back".
+func (v *LiveView) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if v.search.Query() != "" || !v.cmdBuff.Empty() {
+		v.cmdBuff.ClearText(true)
+		v.applySearch("")
 		return nil
 	}
-	v.cmdBuff.Delete()
 
-	return nil
-}
-
-func (v *LiveView) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if !v.cmdBuff.InCmdMode() {
-		v.cmdBuff.Reset()
-		return v.app.PrevCmd(evt)
-	}
-
-	if v.cmdBuff.GetText() != "" {
-		v.model.ClearFilter()
-	}
-	v.cmdBuff.SetActive(false)
-	v.cmdBuff.Reset()
-	//v.updateTitle()
-
-	return nil
+	return v.app.PrevCmd(evt)
 }
 
 // func (v *LiveView) saveCmd(evt *tcell.EventKey) *tcell.EventKey {

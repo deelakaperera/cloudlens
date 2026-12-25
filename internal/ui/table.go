@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/derailed/tview"
@@ -147,10 +146,7 @@ func filterRows(rows render.RowEvents, h render.Header, q string) render.RowEven
 	if q == "" {
 		return rows
 	}
-	rx, err := regexp.Compile("(?i)" + q)
-	if err != nil {
-		rx = regexp.MustCompile("(?i)" + regexp.QuoteMeta(q))
-	}
+	rx := compileQuery(q)
 
 	out := make(render.RowEvents, 0, len(rows))
 	for _, re := range rows {
@@ -248,7 +244,7 @@ func (t *Table) UpdateTitle() {
 		title += " "
 	}
 	if t.filter != "" {
-		title += fmt.Sprintf("[seagreen::b]%s[aqua::b] ", tview.Escape(fmt.Sprintf("</%s> [%d/%d]", t.filter, t.matched, t.total)))
+		title += QueryTitle(t.filter, t.matched, t.total)
 	}
 	t.Box.SetTitle(title)
 }

@@ -13,6 +13,7 @@ type VPC struct {
 func (v VPC) Header() Header {
 	return Header{
 		HeaderColumn{Name: "VPC-Id", SortIndicatorIdx: 4, Align: tview.AlignLeft, Hide: false, Wide: false, MX: false, Time: false},
+		HeaderColumn{Name: "Name", SortIndicatorIdx: 0, Align: tview.AlignLeft, Hide: false, Wide: false, MX: false, Time: false},
 		HeaderColumn{Name: "Owner-Id", SortIndicatorIdx: -1, Align: tview.AlignLeft, Hide: false, Wide: false, MX: false, Time: false},
 		HeaderColumn{Name: "Cidr Block", SortIndicatorIdx: -1, Align: tview.AlignLeft, Hide: false, Wide: false, MX: false, Time: false},
 		HeaderColumn{Name: "Instance Tenancy", SortIndicatorIdx: -1, Align: tview.AlignLeft, Hide: false, Wide: false, MX: false, Time: false},
@@ -29,6 +30,7 @@ func (v VPC) Render(o interface{}, ns string, row *Row) error {
 	row.ID = ns
 	row.Fields = Fields{
 		vpcResp.VpcId,
+		vpcResp.Name,
 		vpcResp.OwnerId,
 		vpcResp.CidrBlock,
 		vpcResp.InstanceTenancy,
