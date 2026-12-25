@@ -17,6 +17,9 @@ import (
 
 const liveViewTitleFmt = "[fg:bg:b] %s([hilite:bg:b]%s[fg:bg:-])[fg:bg:-] "
 
+// noDetailsHint replaces an empty details page.
+const noDetailsHint = "(no details: press j for the JSON)\n"
+
 // LiveView represents a live text viewer.
 type LiveView struct {
 	*tview.Flex
@@ -35,7 +38,8 @@ type LiveView struct {
 	fullScreen   bool
 	managedField bool
 	autoRefresh  bool
-	// details shows the rendered details instead of the raw JSON.
+	// details shows the rendered details instead of the raw JSON. It is the
+	// default; KeyJ toggles the raw JSON.
 	details bool
 	// failed is set while the view shows a describe error instead of content.
 	failed bool
@@ -51,6 +55,7 @@ func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
 		actions: make(ui.KeyActions),
 		cmdBuff: model.NewFishBuff('/', model.FilterBuffer),
 		model:   m,
+		details: true,
 	}
 	v.AddItem(v.text, 0, 1, true)
 
@@ -62,7 +67,8 @@ func (v *LiveView) Init(_ context.Context) error {
 	if v.title != "" {
 		v.SetBorder(true)
 	}
-	v.text.SetScrollable(true).SetWrap(true).SetRegions(true)
+	// Details are not wrapped, so their tables stay aligned; JSON wraps.
+	v.text.SetScrollable(true).SetWrap(!v.details).SetRegions(true)
 	v.text.SetDynamicColors(true)
 	v.text.SetHighlightColor(tcell.ColorOrange)
 	v.SetTitleColor(tcell.ColorAqua)
@@ -111,12 +117,16 @@ func (v *LiveView) update(raw string) {
 }
 
 // display returns the text to show for the described JSON in the current
-// mode: the JSON itself, or its rendered details.
+// mode: its rendered details, or the JSON itself.
 func (v *LiveView) display(raw string) string {
-	if v.details {
-		return details.Render(v.resource, raw)
+	if !v.details {
+		return raw
 	}
-	return raw
+	if out := details.Render(v.resource, raw); out != details.NoDetails {
+		return out
+	}
+	// Details is the default mode: point at the JSON rather than show nothing.
+	return noDetailsHint
 }
 
 // setContent sets the plain text on display. The '/' search runs over it, so
@@ -143,9 +153,9 @@ func (v *LiveView) render(scroll bool) {
 
 func (v *LiveView) updateTitle() {
 	title := v.model.GetPath()
-	if v.details {
+	if !v.details {
 		// No color tags: derailed/tview draws a stray "…" on any title that has them.
-		title += " <details>"
+		title += " <json>"
 	}
 	if q := v.search.Query(); q != "" {
 		title += " " + ui.QueryTitle(q, v.search.Current()+1, v.search.Count())
@@ -192,7 +202,7 @@ func (v *LiveView) bindKeys() {
 		ui.KeySlash:     ui.NewKeyAction("Search", v.activateCmd, true),
 		ui.KeyN:         ui.NewKeyAction("Next Match", v.nextCmd, true),
 		ui.KeyShiftN:    ui.NewKeyAction("Prev Match", v.prevCmd, true),
-		ui.KeyV:         ui.NewKeyAction("Toggle Details", v.toggleDetailsCmd, true),
+		ui.KeyJ:         ui.NewKeyAction("Toggle Json", v.toggleJsonCmd, true),
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
 		ui.KeyR:         ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
 		ui.KeyC:         ui.NewKeyAction("Copy Json", v.copyJson, true),
@@ -316,10 +326,11 @@ func (v *LiveView) toggleFullScreenCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-// toggleDetailsCmd switches between the raw JSON and the rendered details.
+// toggleJsonCmd switches between the rendered details and the raw JSON.
 // The '/' search stays active and runs over the text now shown. Details are
 // not wrapped, so their tables stay aligned; Left/Right scroll them.
-func (v *LiveView) toggleDetailsCmd(evt *tcell.EventKey) *tcell.EventKey {
+// The key replaces tview's vim-style 'j' (line down); Down still scrolls.
+func (v *LiveView) toggleJsonCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if v.app.InCmdMode() {
 		return evt
 	}

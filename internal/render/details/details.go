@@ -45,6 +45,9 @@ func Render(resource, raw string) (out string) {
 	return renderDoc(resource, doc)
 }
 
+// NoDetails is the page of a document with nothing to show.
+const NoDetails = "(no details)\n"
+
 // renderDoc renders a parsed document with the resource's renderer, or
 // generically when there is none or the document has another shape.
 func renderDoc(resource string, doc any) string {
@@ -55,7 +58,7 @@ func renderDoc(resource string, doc any) string {
 	p = page{}
 	generic(&p, doc)
 	if strings.TrimSpace(p.b.String()) == "" {
-		return "(no details)\n"
+		return NoDetails
 	}
 	return p.String()
 }

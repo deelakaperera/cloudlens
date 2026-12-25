@@ -122,6 +122,7 @@ Cloudlens uses k9s like shortcuts for navigation. Listed below are few of the sh
 | Bails out of view/command/filter mode     | esc         |
 | To view and switch to another AWS Service | :S3/EC2/VPC⏎  |
 | To view and switch to another GCP Service | :storage/vm/disk⏎  |
+| Switch a resource's details to raw JSON and back | j        |
 
 ## Note
 **Cloudlens reads your ~/.aws/config file, but it does not store or send your access and secret key anywhere. The access and secret key is used only to securely connect to AWS API via AWS SDK.**

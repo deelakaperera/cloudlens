@@ -42,7 +42,7 @@ func TestLiveViewSearchBindings(t *testing.T) {
 		ui.KeyN:      "Next Match",
 		ui.KeyShiftN: "Prev Match",
 		ui.KeyC:      "Copy Json",
-		ui.KeyV:      "Toggle Details",
+		ui.KeyJ:      "Toggle Json",
 	} {
 		a, ok := v.Actions()[k]
 		if assert.True(t, ok, tcell.KeyNames[k]) {
@@ -51,6 +51,8 @@ func TestLiveViewSearchBindings(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 8, len(v.Hints()))
+	_, ok := v.Actions()[ui.KeyV]
+	assert.False(t, ok, "v is no longer bound")
 }
 
 // In tcell v2.13 a typed 'N' arrives as tcell.KeyCtrlN. App-level bindings
@@ -61,7 +63,7 @@ func TestLiveViewSearchKeysFreeAtAppLevel(t *testing.T) {
 	app.bindKeys()
 
 	assert.Equal(t, tcell.KeyCtrlN, ui.KeyShiftN)
-	for _, k := range []tcell.Key{ui.KeyN, ui.KeyShiftN, ui.KeyV} {
+	for _, k := range []tcell.Key{ui.KeyN, ui.KeyShiftN, ui.KeyJ} {
 		_, ok := app.HasAction(k)
 		assert.False(t, ok, tcell.KeyNames[k])
 	}
@@ -179,102 +181,149 @@ const sgOutput = `{
  ]
 }`
 
-func TestLiveViewToggleDetails(t *testing.T) {
+// The describe view opens on the rendered details; j toggles the raw JSON.
+func TestLiveViewDetailsByDefaultJToggleJson(t *testing.T) {
 	v, _ := newTestLiveView(t)
 	v.resource = internal.LowercaseSg
 	v.update(sgOutput)
-	assert.Equal(t, sgOutput, v.text.GetText(true))
-	assert.Equal(t, "sg-0abc", v.GetTitle())
-
-	assert.Nil(t, v.keyboard(keyEvt('v')))
 	text := v.text.GetText(true)
 	assert.Contains(t, text, "INBOUND RULES (1)")
 	assert.Contains(t, text, "│ TCP      │ 22         │ 10.0.0.0/8 │ ssh from vpn │")
 	assert.Contains(t, text, "OUTBOUND RULES (1)")
 	assert.NotContains(t, text, `"IpPermissions"`)
-	assert.Equal(t, "sg-0abc <details>", v.GetTitle())
+	assert.Equal(t, "sg-0abc", v.GetTitle())
+
+	assert.Nil(t, v.keyboard(keyEvt('j')))
+	assert.Equal(t, sgOutput, v.text.GetText(true))
+	assert.Equal(t, "sg-0abc <json>", v.GetTitle())
 	// Copy Json copies the JSON in either mode.
 	assert.Equal(t, sgOutput, v.raw)
 
-	assert.Nil(t, v.keyboard(keyEvt('v')))
-	assert.Equal(t, sgOutput, v.text.GetText(true))
+	assert.Nil(t, v.keyboard(keyEvt('j')))
+	assert.Contains(t, v.text.GetText(true), "INBOUND RULES (1)")
 	assert.Equal(t, "sg-0abc", v.GetTitle())
 }
 
-// Auto-refresh delivers JSON; the view keeps showing it in the mode chosen.
-func TestLiveViewDetailsSurviveRefresh(t *testing.T) {
+// v no longer toggles anything; it passes through to the text view.
+func TestLiveViewVIsUnbound(t *testing.T) {
 	v, _ := newTestLiveView(t)
 	v.resource = internal.LowercaseSg
 	v.update(sgOutput)
-	v.toggleDetailsCmd(keyEvt('v'))
+
+	evt := keyEvt('v')
+	assert.Equal(t, evt, v.keyboard(evt))
+	assert.True(t, v.details)
+	assert.Contains(t, v.text.GetText(true), "INBOUND RULES (1)")
+}
+
+// A resource with no dedicated renderer gets the generic details by default.
+func TestLiveViewGenericDetailsByDefault(t *testing.T) {
+	v, _ := newTestLiveView(t)
+	v.resource = "ebs"
+	raw := `{"VolumeId": "vol-1", "Size": 8, "Tags": [{"Key": "Name", "Value": "data"}]}`
+	v.update(raw)
+	text := v.text.GetText(true)
+	assert.NotContains(t, text, `"VolumeId"`)
+	assert.Contains(t, text, "vol-1")
+	assert.Contains(t, text, "Tags (1)")
+}
+
+// A details page with nothing on it points at the JSON instead.
+func TestLiveViewNoDetailsHintsAtJson(t *testing.T) {
+	v, _ := newTestLiveView(t)
+	v.resource = "s3"
+	raw := `{"Policy": null, "Encryption": null}`
+	v.update(raw)
+	assert.Equal(t, "(no details: press j for the JSON)", strings.TrimSpace(v.text.GetText(true)))
+
+	v.toggleJsonCmd(keyEvt('j'))
+	assert.Equal(t, raw, v.text.GetText(true))
+}
+
+// Text that is not JSON (e.g. the SQS describe dump) is shown as is.
+func TestLiveViewNonJSONShownAsIs(t *testing.T) {
+	v, _ := newTestLiveView(t)
+	v.resource = "sqs"
+	v.update("<nil>")
+	assert.Equal(t, "<nil>", v.text.GetText(true))
+}
+
+// Auto-refresh delivers JSON; the view keeps showing it in the mode chosen.
+func TestLiveViewModeSurvivesRefresh(t *testing.T) {
+	v, _ := newTestLiveView(t)
+	v.resource = internal.LowercaseSg
+	v.update(sgOutput)
 
 	refreshed := strings.Replace(sgOutput, `"ssh from vpn"`, `"ssh from office"`, 1)
 	v.update(refreshed)
 	assert.Contains(t, v.text.GetText(true), "│ ssh from office │")
 	assert.Equal(t, refreshed, v.raw)
-	assert.Contains(t, v.GetTitle(), "<details>")
+	assert.Equal(t, "sg-0abc", v.GetTitle())
+
+	v.toggleJsonCmd(keyEvt('j'))
+	v.update(sgOutput)
+	assert.Equal(t, sgOutput, v.text.GetText(true))
+	assert.Equal(t, "sg-0abc <json>", v.GetTitle())
 }
 
 // The '/' search runs over the text on screen, in either mode, and the
 // toggle keeps the query.
-func TestLiveViewSearchInDetails(t *testing.T) {
+func TestLiveViewSearchInDetailsAndJson(t *testing.T) {
 	v, _ := newTestLiveView(t)
 	v.resource = internal.LowercaseSg
 	v.update(sgOutput)
 	v.applySearch("rules")
-	assert.Contains(t, v.GetTitle(), "</rules> [0/0]")
-
-	v.toggleDetailsCmd(keyEvt('v'))
-	assert.Equal(t, "sg-0abc <details> [seagreen::b]</rules> [1/2][aqua::b] ", v.GetTitle())
+	assert.Equal(t, "sg-0abc [seagreen::b]</rules> [1/2][aqua::b] ", v.GetTitle())
 	assert.Equal(t, "RULES", currentMatch(v))
 	assert.Nil(t, v.nextCmd(keyEvt('n')))
 	assert.Contains(t, v.GetTitle(), "[2/2]")
 	assert.Equal(t, []string{ui.SearchRegion}, v.text.GetHighlights())
 
-	v.toggleDetailsCmd(keyEvt('v'))
+	v.toggleJsonCmd(keyEvt('j'))
+	assert.Contains(t, v.GetTitle(), "sg-0abc <json> ")
 	assert.Contains(t, v.GetTitle(), "</rules> [0/0]")
+
+	v.applySearch("CidrIp")
+	assert.Contains(t, v.GetTitle(), "</CidrIp> [1/2]")
+	assert.Equal(t, "CidrIp", currentMatch(v))
+
+	v.toggleJsonCmd(keyEvt('j'))
+	assert.Contains(t, v.GetTitle(), "</CidrIp> [0/0]")
 }
 
 // Details are not wrapped, so tables stay aligned; JSON wraps as before.
-func TestLiveViewDetailsNoWrap(t *testing.T) {
+func TestLiveViewDetailsNoWrapJsonWraps(t *testing.T) {
 	v, _ := newTestLiveView(t)
 	v.update(sgOutput)
 	v.text.SetRect(0, 0, 10, 10)
-	v.toggleDetailsCmd(keyEvt('v'))
 	assert.Equal(t, "SecurityGroups[0]", strings.SplitN(v.text.GetText(true), "\n", 2)[0])
-
-	_, _, w, _ := v.text.GetInnerRect()
-	screen := tcell.NewSimulationScreen("")
-	assert.Nil(t, screen.Init())
-	screen.SetSize(w, 10)
-	v.text.Draw(screen)
 	// Without wrapping, the second line is the heading underline, not the
 	// rest of the first line.
-	var line []rune
-	for x := 0; x < 5; x++ {
-		r, _, _, _ := screen.GetContent(x, 1)
-		line = append(line, r)
-	}
-	assert.Equal(t, "─────", string(line))
+	assert.Equal(t, "─────", drawnRow(t, v, 1, 5))
+
+	// JSON wraps: the long second line continues on the third row.
+	v.toggleJsonCmd(keyEvt('j'))
+	assert.Equal(t, ` "Security`, drawnRow(t, v, 1, 10))
+	assert.Equal(t, `Groups": [`, drawnRow(t, v, 2, 10))
 }
 
 // After a describe error, the toggle switches the mode but keeps the error
 // on screen; the next successful load is shown in the new mode.
-func TestLiveViewToggleDetailsKeepsError(t *testing.T) {
+func TestLiveViewToggleJsonKeepsError(t *testing.T) {
 	v, _ := newTestLiveView(t)
 	v.resource = internal.LowercaseSg
 	v.ResourceFailed(errors.New("AccessDenied: no describe for you"))
 	assert.Contains(t, v.text.GetText(true), "AccessDenied")
 
-	assert.Nil(t, v.toggleDetailsCmd(keyEvt('v')))
+	assert.Nil(t, v.toggleJsonCmd(keyEvt('j')))
 	assert.Contains(t, v.text.GetText(true), "AccessDenied")
-	assert.Equal(t, "sg-0abc <details>", v.GetTitle())
+	assert.Equal(t, "sg-0abc <json>", v.GetTitle())
 
 	v.update(sgOutput)
-	assert.Contains(t, v.text.GetText(true), "INBOUND RULES (1)")
+	assert.Equal(t, sgOutput, v.text.GetText(true))
 }
 
-func TestLiveViewToggleDetailsIgnoredInPrompt(t *testing.T) {
+func TestLiveViewToggleJsonIgnoredInPrompt(t *testing.T) {
 	v, app := newTestLiveView(t)
 	app.App.Init()
 	v.update(sgOutput)
@@ -284,8 +333,10 @@ func TestLiveViewToggleDetailsIgnoredInPrompt(t *testing.T) {
 	app.Prompt().SetModel(b)
 	assert.True(t, app.InCmdMode())
 
-	assert.NotNil(t, v.toggleDetailsCmd(keyEvt('v')))
-	assert.False(t, v.details)
+	evt := keyEvt('j')
+	assert.Equal(t, evt, app.keyboard(evt))
+	assert.NotNil(t, v.toggleJsonCmd(evt))
+	assert.True(t, v.details)
 }
 
 // Helpers...
@@ -301,6 +352,21 @@ func currentMatch(v *LiveView) string {
 	m = m[start+len(`["`+ui.SearchRegion+`"]`):]
 	m = strings.TrimPrefix(m, "[orange:black:b]")
 	return m[:strings.Index(m, `[-:-:-][""]`)]
+}
+
+// drawnRow draws the text view and returns the first n cells of row y.
+func drawnRow(t *testing.T, v *LiveView, y, n int) string {
+	_, _, w, h := v.text.GetInnerRect()
+	screen := tcell.NewSimulationScreen("")
+	assert.Nil(t, screen.Init())
+	screen.SetSize(w, h)
+	v.text.Draw(screen)
+	var line []rune
+	for x := 0; x < n; x++ {
+		r, _, _, _ := screen.GetContent(x, y)
+		line = append(line, r)
+	}
+	return string(line)
 }
 
 func keyEvt(r rune) *tcell.EventKey {

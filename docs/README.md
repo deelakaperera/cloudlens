@@ -100,7 +100,7 @@ To view the <mark style="color:orange;">S3</mark> page, use the command `s3` in 
 
 ### EC2
 
-To view the <mark style="color:purple;">EC2</mark> page, enter the command `ec2` in your prompt. Pressing enter will display all available instances. To view specific details about an instance, select it and press enter to display a JSON with the EC2 information. You can use the escape key to navigate back to the previous page. Additionally, you can download a CSV file by using the `z` command.
+To view the <mark style="color:purple;">EC2</mark> page, enter the command `ec2` in your prompt. Pressing enter will display all available instances. To view specific details about an instance, select it and press enter to display its details (press `j` to switch to the raw JSON and back). You can use the escape key to navigate back to the previous page. Additionally, you can download a CSV file by using the `z` command.
 
 <figure><img src=".gitbook/assets/image (7).png" alt="EC2 Page"><figcaption><p>EC2 Page</p></figcaption></figure>
 
@@ -138,7 +138,7 @@ From the ECS cluster page, you can navigate down through various layers:
 
 ### VPC
 
-To access the <mark style="color:green;">VPC</mark> management functionality, type `vpc` in the command prompt to display a list of available VPCs. Selecting a specific VPC and pressing enter will show a JSON file with its information. You can view the VPC's subnets by using the  `s` command and navigate back to the previous page by pressing the escape key. Additionally, you can download a CSV file using the `z` command.
+To access the <mark style="color:green;">VPC</mark> management functionality, type `vpc` in the command prompt to display a list of available VPCs. Selecting a specific VPC and pressing enter will show its details (press `j` to switch to the raw JSON and back). You can view the VPC's subnets by using the  `s` command and navigate back to the previous page by pressing the escape key. Additionally, you can download a CSV file using the `z` command.
 
 <figure><img src=".gitbook/assets/image (27).png" alt="VPC Page"><figcaption><p>VPC Page</p></figcaption></figure>
 
@@ -146,7 +146,7 @@ To access the <mark style="color:green;">VPC</mark> management functionality, ty
 
 ### Security Group
 
-To access the <mark style="color:blue;">security group</mark> management functionality, enter `sg` in the command prompt to display a list of available security groups. Selecting a specific security group and pressing enter will display a JSON file with its information. To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
+To access the <mark style="color:blue;">security group</mark> management functionality, enter `sg` in the command prompt to display a list of available security groups. Selecting a specific security group and pressing enter will display its details, with the inbound and outbound rules as tables (press `j` to switch to the raw JSON and back). To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
 
 <figure><img src=".gitbook/assets/image (16).png" alt="Security Group Page"><figcaption><p>Security Group Page</p></figcaption></figure>
 
@@ -210,7 +210,7 @@ To view the <mark style="color:orange;">Storage buckets</mark> page, use the com
 
 ### VM
 
-To view the <mark style="color:purple;">VM</mark> page, enter the command `vm` in your prompt. Pressing enter will display all available instances. To view specific details about an instance, select it and press enter to display a JSON with the VM information. You can use the escape key to navigate back to the previous page. Additionally, you can download a CSV file by using the `z` command.
+To view the <mark style="color:purple;">VM</mark> page, enter the command `vm` in your prompt. Pressing enter will display all available instances. To view specific details about an instance, select it and press enter to display its details (press `j` to switch to the raw JSON and back). You can use the escape key to navigate back to the previous page. Additionally, you can download a CSV file by using the `z` command.
 
 <figure><img src=".gitbook/assets/gcp_vm.png" alt="VM Page"><figcaption><p>VM Page</p></figcaption></figure>
 

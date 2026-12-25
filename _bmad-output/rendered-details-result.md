@@ -10,6 +10,8 @@ baseline_revision: "57134c4a02fae1f1863e82cbeeb1f8ac46d2e26e"
 
 # Rendered details toggle in the describe view
 
+> Superseded in part by [describe-default-rendered-result.md](describe-default-rendered-result.md): details is now the default mode and `j` (not `v`) toggles the raw JSON.
+
 ## Behavior
 
 - Open a resource (Enter, or `d` on an S3 bucket). The view shows the raw JSON, as before.
