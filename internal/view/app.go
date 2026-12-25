@@ -318,7 +318,7 @@ func (a *App) toggleHeader(header bool) {
 	}
 	if a.showHeader {
 		flex.RemoveItemAtIndex(0)
-		flex.AddItemAtIndex(0, a.buildHeader(), 7, 1, false)
+		flex.AddItemAtIndex(0, a.buildHeader(), ui.LogoHeight, 1, false)
 	} else {
 		flex.RemoveItemAtIndex(0)
 		flex.AddItemAtIndex(0, a.statusIndicator(), 1, 1, false)
@@ -333,7 +333,7 @@ func (a *App) buildHeader() tview.Primitive {
 	}
 	header.AddItem(a.info(), 50, 1, false)
 	header.AddItem(a.Menu(), 0, 1, false)
-	header.AddItem(ui.NewLogo(), 26, 1, false)
+	header.AddItem(ui.NewLogo(), ui.LogoWidth, 1, false)
 	return header
 }
 

@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strings"
-
 	"github.com/derailed/tview"
 	"github.com/gdamore/tcell/v2"
 )
@@ -24,23 +22,59 @@ var LogoBig = []string{
 	`▀▀▀ ▀▀▀ ▀▀▀▀  ▀▀▀ ▀▀▀  ▀▀▀ ▀▀▀ ▀  ▀ ▀▀▀`,
 }
 
+// LogoBrand is the Advanced Tech badge drawn at the top-left of LogoSmall.
+var LogoBrand = []string{
+	`ADVANCED`,
+	`    TECH`,
+}
+
+const (
+	// logoSmallX and logoSmallY offset LogoSmall from the badge's top-left.
+	logoSmallX = 8
+	logoSmallY = 1
+
+	// LogoWidth is the header width the logo needs, including a right margin.
+	LogoWidth = logoSmallX + 23 + 1
+	// LogoHeight is the header height the logo needs.
+	LogoHeight = logoSmallY + 6
+)
+
+// Logo draws the brand badge with the cls logo in front of it.
 type Logo struct {
-	*tview.Flex
-	logo *tview.TextView
+	*tview.Box
 }
 
+// NewLogo returns the header logo.
 func NewLogo() *Logo {
-	l := Logo{
-		Flex: tview.NewFlex(),
-		logo: tview.NewTextView(),
-	}
-	l.SetDirection(tview.FlexRow)
-	l.buildLogo()
-	l.AddItem(l.logo, 6, 1, false)
-	return &l
+	return &Logo{Box: tview.NewBox()}
 }
 
-func (l *Logo) buildLogo() {
-	l.logo.SetText(strings.Join(LogoSmall, "\n"))
-	l.logo.SetTextColor(tcell.ColorOrange)
+// Draw paints the badge first and LogoSmall over it, so any cell both use
+// shows cls.
+func (l *Logo) Draw(screen tcell.Screen) {
+	l.Box.DrawForSubclass(screen, l)
+	x, y, w, h := l.GetInnerRect()
+	bg := tcell.StyleDefault.Background(l.GetBackgroundColor())
+	brand := bg.Foreground(tcell.ColorWhite).Bold(true).Italic(true)
+	cls := bg.Foreground(tcell.ColorOrange)
+
+	put := func(lines []string, dx, dy int, style tcell.Style) {
+		for row, line := range lines {
+			if dy+row >= h {
+				return
+			}
+			col := 0
+			for _, r := range line {
+				if dx+col >= w {
+					break
+				}
+				if r != ' ' {
+					screen.SetContent(x+dx+col, y+dy+row, r, nil, style)
+				}
+				col++
+			}
+		}
+	}
+	put(LogoBrand, 0, 0, brand)
+	put(LogoSmall, logoSmallX, logoSmallY, cls)
 }
