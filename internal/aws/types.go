@@ -108,6 +108,8 @@ type VpcResp struct {
 	CidrBlock       string
 	InstanceTenancy string
 	State           string
+	// Subnets is the number of subnets in the VPC; empty when unknown.
+	Subnets string
 }
 
 type LambdaResp struct {

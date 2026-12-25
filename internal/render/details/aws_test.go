@@ -214,6 +214,117 @@ TAGS (1)
 	assert.Equal(t, want, Render("vpc", vpcJSON))
 }
 
+// vpcDescription is a VPC describe document (aws.VpcDescription): the Vpc
+// fields plus AssociatedSubnets. extra is spliced in after the subnets.
+func vpcDescription(subnets, extra string) string {
+	return `{"CidrBlock": "10.20.0.0/16", "State": "available", "VpcId": "vpc-ee33",
+ "Tags": [{"Key": "Name", "Value": "core"}],
+ "AssociatedSubnets": ` + subnets + extra + `}`
+}
+
+const vpcSubnets = `[
+ {"AvailabilityZone": "us-east-1a", "AvailableIpAddressCount": 251, "CidrBlock": "10.20.1.0/24", "MapPublicIpOnLaunch": true,
+  "State": "available", "SubnetId": "subnet-1", "Tags": [{"Key": "Name", "Value": "public-a"}], "VpcId": "vpc-ee33"},
+ {"AvailabilityZone": "us-east-1b", "AvailableIpAddressCount": 4091, "CidrBlock": "10.20.16.0/20", "MapPublicIpOnLaunch": false,
+  "State": "available", "SubnetId": "subnet-2", "Tags": [{"Key": "env", "Value": "prod"}], "VpcId": "vpc-ee33"}
+]`
+
+func TestRenderVPCAssociatedSubnets(t *testing.T) {
+	want := `VPC
+───
+VPC ID      vpc-ee33
+Name        core
+State       available
+IPv4 CIDR   10.20.0.0/16
+
+IPV4 CIDR BLOCKS (0)
+────────────────────
+(none)
+
+ASSOCIATED SUBNETS (2)
+──────────────────────
+┌───────────┬──────────┬───────────────┬────────────┬───────────┬───────────────┬──────────────────┐
+│ Subnet ID │ Name     │ IPv4 CIDR     │ AZ         │ State     │ Available IPs │ Auto public IPv4 │
+├───────────┼──────────┼───────────────┼────────────┼───────────┼───────────────┼──────────────────┤
+│ subnet-1  │ public-a │ 10.20.1.0/24  │ us-east-1a │ available │ 251           │ true             │
+│ subnet-2  │          │ 10.20.16.0/20 │ us-east-1b │ available │ 4091          │ false            │
+└───────────┴──────────┴───────────────┴────────────┴───────────┴───────────────┴──────────────────┘
+
+TAGS (1)
+────────
+┌──────┬───────┐
+│ Key  │ Value │
+├──────┼───────┤
+│ Name │ core  │
+└──────┴───────┘
+`
+	assert.Equal(t, want, Render("vpc", vpcDescription(vpcSubnets, "")))
+}
+
+func TestRenderVPCAssociatedSubnetsCases(t *testing.T) {
+	uu := map[string]struct {
+		raw     string
+		want    []string
+		wantNot []string
+	}{
+		"no subnets": {
+			raw:  vpcDescription("[]", ""),
+			want: []string{"ASSOCIATED SUBNETS (0)\n──────────────────────\n(none)\n"},
+		},
+		"bare vpc has no section": {
+			raw:     vpcJSON,
+			wantNot: []string{"ASSOCIATED SUBNETS"},
+		},
+		"listing failed": {
+			raw:     vpcDescription("null", `, "AssociatedSubnetsError": "operation error EC2: DescribeSubnets, UnauthorizedOperation"`),
+			want:    []string{"ASSOCIATED SUBNETS\n──────────────────\n(could not list the subnets: operation error EC2: DescribeSubnets, UnauthorizedOperation)\n\nTAGS (1)"},
+			wantNot: []string{"SUBNETS ("},
+		},
+		"listing failed part way": {
+			raw: vpcDescription(vpcSubnets, `, "AssociatedSubnetsError": "throttled"`),
+			want: []string{
+				"ASSOCIATED SUBNETS\n──────────────────\n┌",
+				"│ subnet-2  │          │ 10.20.16.0/20 │",
+				"┘\n(list incomplete: throttled)\n",
+			},
+		},
+		"ipv6 column only when a subnet has one": {
+			raw: vpcDescription(`[{"SubnetId": "subnet-v6", "AvailabilityZone": "us-east-1a", "State": "available",
+				"Ipv6CidrBlockAssociationSet": [{"Ipv6CidrBlock": "2600:1f18::/64"}, {"Ipv6CidrBlock": "2600:1f18:0:1::/64"}]},
+				{"SubnetId": "subnet-4", "CidrBlock": "10.20.4.0/24"}]`, ""),
+			want: []string{
+				"│ Subnet ID │ Name │ IPv4 CIDR    │ IPv6 CIDR                          │ AZ         │",
+				"│ subnet-v6 │      │              │ 2600:1f18::/64, 2600:1f18:0:1::/64 │ us-east-1a │",
+				"│ subnet-4  │      │ 10.20.4.0/24 │                                    │            │",
+			},
+		},
+		"removed ipv6 blocks are left out": {
+			raw: vpcDescription(`[{"SubnetId": "subnet-1", "CidrBlock": "10.20.1.0/24", "Ipv6CidrBlockAssociationSet": [
+				{"Ipv6CidrBlock": "2600:1f18::/64", "Ipv6CidrBlockState": {"State": "disassociated"}},
+				{"Ipv6CidrBlock": "2600:1f18:0:9::/64", "Ipv6CidrBlockState": {"State": "failed"}}]}]`, ""),
+			want:    []string{"│ subnet-1  │      │ 10.20.1.0/24 │"},
+			wantNot: []string{"IPv6 CIDR", "2600:1f18"},
+		},
+		"entries that are not objects are skipped": {
+			raw:  vpcDescription(`[1, "x", {"SubnetId": "subnet-1"}]`, ""),
+			want: []string{"ASSOCIATED SUBNETS (1)\n", "│ subnet-1  │"},
+		},
+	}
+	for k := range uu {
+		u := uu[k]
+		t.Run(k, func(t *testing.T) {
+			out := Render("vpc", u.raw)
+			assert.True(t, strings.HasPrefix(out, "VPC\n───\n"), out)
+			for _, w := range u.want {
+				assert.Contains(t, out, w)
+			}
+			for _, w := range u.wantNot {
+				assert.NotContains(t, out, w)
+			}
+		})
+	}
+}
+
 func TestRenderSubnet(t *testing.T) {
 	out := Render("subnet", `{
  "AssignIpv6AddressOnCreation": false,

@@ -45,7 +45,7 @@ cloudlens
 | [EC2 Snapshot](./#ec2-snapshot)     | view a list of all EC2 snapshots                                      | `ec2:s` |
 | [EC2 Image](./#ec2-image)           | See a list of all EC2 images                                          | `ec2:i` |
 | [ECS Clusters](./#ecs-clusters)     | View all ECS Clusters                                                 | `ecs:c` |
-| [VPC](./#vpc)                       | view all  VPC's and their associated metadata, including JSON data    | `vpc`   |
+| [VPC](./#vpc)                       | view all  VPC's, their associated subnets and metadata, including JSON data | `vpc`   |
 | [Security Group](./#security-group) | Security Groups and their associated metadata                         | `sg`    |
 | [IAM users](./#iam-users)           | view all IAM users and their associated metadata                      | `iam:u` |
 | [IAM Groups](./#iam-group)          | view all IAM users groups                                             | `iam:g` |
@@ -138,7 +138,7 @@ From the ECS cluster page, you can navigate down through various layers:
 
 ### VPC
 
-To access the <mark style="color:green;">VPC</mark> management functionality, type `vpc` in the command prompt to display a list of available VPCs. Selecting a specific VPC and pressing enter will show its details (press `j` to switch to the raw JSON and back). You can view the VPC's subnets by using the  `s` command and navigate back to the previous page by pressing the escape key. Additionally, you can download a CSV file using the `z` command.
+To access the <mark style="color:green;">VPC</mark> management functionality, type `vpc` in the command prompt to display a list of available VPCs. The `Subnets` column shows how many subnets each VPC has (it is empty when the subnets cannot be listed). Selecting a specific VPC and pressing enter will show its details, including an **Associated Subnets** table with the ID, name, IPv4 CIDR (and IPv6 CIDR when there is one), availability zone, state, available IPs and public IPv4 auto-assign setting of each subnet in the VPC. Press `j` to switch to the raw JSON and back: the JSON holds the VPC fields followed by `AssociatedSubnets`, the full subnet objects (and `AssociatedSubnetsError` if the subnets could not be listed; the VPC details are still shown). You can open the VPC's subnets as a list by using the  `s` command and navigate back to the previous page by pressing the escape key. Additionally, you can download a CSV file using the `z` command.
 
 <figure><img src=".gitbook/assets/image (27).png" alt="VPC Page"><figcaption><p>VPC Page</p></figcaption></figure>
 

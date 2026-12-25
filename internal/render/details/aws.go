@@ -2,6 +2,7 @@ package details
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -166,7 +167,8 @@ func portRange(proto string, from, to any) string {
 	return f + "-" + t
 }
 
-// vpc renders an ec2 Vpc object.
+// vpc renders an ec2 Vpc object, or the VPC describe document
+// (aws.VpcDescription): the Vpc fields plus the subnets of the VPC.
 func vpc(p *page, doc any) bool {
 	v := obj(doc)
 	if v == nil || strAt(v, "VpcId") == "" {
@@ -192,8 +194,71 @@ func vpc(p *page, doc any) bool {
 	p.table(0, []string{"CIDR", "State", "Association ID"}, cidrs)
 
 	writeIPv6Cidrs(p, at(v, "Ipv6CidrBlockAssociationSet"))
+	writeVpcSubnets(p, v)
 	writeTags(p, at(v, "Tags"))
 	return true
+}
+
+// writeVpcSubnets writes the ASSOCIATED SUBNETS table of a VPC describe
+// document (aws.VpcDescription: AssociatedSubnets, AssociatedSubnetsError).
+// A bare Vpc object has neither key and gets no section. The IPv6 CIDR column
+// is shown only when a subnet has an IPv6 block.
+func writeVpcSubnets(p *page, v any) {
+	list, listed := at(v, "AssociatedSubnets").([]any)
+	failure := strAt(v, "AssociatedSubnetsError")
+	if !listed && failure == "" {
+		return
+	}
+
+	var rows [][]string
+	hasIPv6 := false
+	for _, s := range list {
+		if obj(s) == nil {
+			continue
+		}
+		var v6 []string
+		for _, c := range arr(at(s, "Ipv6CidrBlockAssociationSet")) {
+			// EC2 keeps returning a removed block for a while; leave it out.
+			switch strAt(c, "Ipv6CidrBlockState", "State") {
+			case "disassociating", "disassociated", "failing", "failed":
+				continue
+			}
+			if b := strAt(c, "Ipv6CidrBlock"); b != "" {
+				v6 = append(v6, b)
+			}
+		}
+		hasIPv6 = hasIPv6 || len(v6) > 0
+		rows = append(rows, []string{
+			strAt(s, "SubnetId"),
+			nameTag(at(s, "Tags")),
+			strAt(s, "CidrBlock"),
+			strings.Join(v6, ", "),
+			strAt(s, "AvailabilityZone"),
+			strAt(s, "State"),
+			strAt(s, "AvailableIpAddressCount"),
+			strAt(s, "MapPublicIpOnLaunch"),
+		})
+	}
+	headers := []string{"Subnet ID", "Name", "IPv4 CIDR", "IPv6 CIDR", "AZ", "State", "Available IPs", "Auto public IPv4"}
+	if !hasIPv6 {
+		headers = slices.Delete(headers, 3, 4)
+		for i := range rows {
+			rows[i] = slices.Delete(rows[i], 3, 4)
+		}
+	}
+
+	if failure != "" {
+		p.heading(0, "ASSOCIATED SUBNETS")
+		if len(rows) > 0 {
+			p.table(0, headers, rows)
+			p.line(0, "(list incomplete: "+failure+")")
+		} else {
+			p.line(0, "(could not list the subnets: "+failure+")")
+		}
+		return
+	}
+	p.heading(0, fmt.Sprintf("ASSOCIATED SUBNETS (%d)", len(rows)))
+	p.table(0, headers, rows)
 }
 
 // subnet renders an ec2 Subnet object.

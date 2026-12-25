@@ -8,6 +8,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
+	cl "github.com/one2nc/cloudlens/internal/aws"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -85,6 +86,38 @@ func TestSDKVPCAndSubnet(t *testing.T) {
 	assert.Contains(t, subOut, "Available IPs             251\n")
 	assert.Contains(t, subOut, "Auto-assign public IPv4   true\n")
 	assert.Contains(t, subOut, "│ 2600::/64 │ associated │ a-3            │")
+}
+
+// The VPC describe document as GetSingleVPC marshals it: the Vpc fields at
+// the top level (embedded struct) plus the subnets.
+func TestSDKVPCDescription(t *testing.T) {
+	out := Render("vpc", marshal(t, cl.VpcDescription{
+		Vpc: types.Vpc{VpcId: aws.String("vpc-1"), CidrBlock: aws.String("10.0.0.0/16"), State: types.VpcStateAvailable},
+		AssociatedSubnets: []types.Subnet{
+			{
+				SubnetId: aws.String("subnet-1"), VpcId: aws.String("vpc-1"), CidrBlock: aws.String("10.0.1.0/24"),
+				AvailabilityZone: aws.String("us-east-1a"), AvailableIpAddressCount: aws.Int32(251),
+				MapPublicIpOnLaunch: aws.Bool(true), State: types.SubnetStateAvailable,
+				Tags: []types.Tag{{Key: aws.String("Name"), Value: aws.String("public-a")}},
+			},
+			{
+				SubnetId: aws.String("subnet-2"), VpcId: aws.String("vpc-1"), AvailabilityZone: aws.String("us-east-1b"),
+				State:                       types.SubnetStatePending,
+				Ipv6CidrBlockAssociationSet: []types.SubnetIpv6CidrBlockAssociation{{Ipv6CidrBlock: aws.String("2600::/64")}},
+			},
+		},
+	}))
+	assert.Contains(t, out, "VPC ID      vpc-1\n")
+	assert.Contains(t, out, "ASSOCIATED SUBNETS (2)\n")
+	assert.Contains(t, out, "│ Subnet ID │ Name     │ IPv4 CIDR   │ IPv6 CIDR │ AZ         │ State     │ Available IPs │ Auto public IPv4 │")
+	assert.Contains(t, out, "│ subnet-1  │ public-a │ 10.0.1.0/24 │           │ us-east-1a │ available │ 251           │ true             │")
+	assert.Contains(t, out, "│ subnet-2  │          │             │ 2600::/64 │ us-east-1b │ pending   │               │                  │")
+
+	failed := Render("vpc", marshal(t, cl.VpcDescription{
+		Vpc:                    types.Vpc{VpcId: aws.String("vpc-1")},
+		AssociatedSubnetsError: "UnauthorizedOperation",
+	}))
+	assert.Contains(t, failed, "ASSOCIATED SUBNETS\n──────────────────\n(could not list the subnets: UnauthorizedOperation)\n")
 }
 
 func TestSDKInstance(t *testing.T) {
