@@ -43,15 +43,23 @@ func (s3 *S3) Describe(BName string) (string, error) {
 	if !ok {
 		log.Err(fmt.Errorf("conversion err: Expected awsV2.Config but got %v", cfg))
 	}
-	be := aws.GetBuckEncryption(cfg, BName)
-	blc := aws.GetBuckLifecycle(cfg, BName)
-	log.Info().Msgf("be is: %v", be)
-	log.Info().Msgf("blc is: %v", blc)
-	return merge(*be, blc.Rules), nil
+	cfg = aws.BucketConfig(cfg, BName)
+	be, err := aws.GetBuckEncryption(cfg, BName)
+	if err != nil {
+		return "", fmt.Errorf("get encryption of bucket %q: %w", BName, err)
+	}
+	lcr, err := aws.GetBuckLifecycle(cfg, BName)
+	if err != nil {
+		return "", fmt.Errorf("get lifecycle of bucket %q: %w", BName, err)
+	}
+	return merge(be, lcr)
 }
 
-func merge(sse types.ServerSideEncryptionConfiguration, lcr []types.LifecycleRule) string {
+func merge(sse *types.ServerSideEncryptionConfiguration, lcr []types.LifecycleRule) (string, error) {
 	bi := aws.BucketInfo{EncryptionConfiguration: sse, LifeCycleRules: lcr}
-	bij, _ := json.MarshalIndent(bi, "", " ")
-	return string(bij)
+	bij, err := json.MarshalIndent(bi, "", " ")
+	if err != nil {
+		return "", err
+	}
+	return string(bij), nil
 }

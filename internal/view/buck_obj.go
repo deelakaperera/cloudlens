@@ -9,6 +9,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/one2nc/cloudlens/internal"
 	"github.com/one2nc/cloudlens/internal/aws"
+	"github.com/one2nc/cloudlens/internal/config"
 	"github.com/one2nc/cloudlens/internal/ui"
 	"github.com/rs/zerolog/log"
 )
@@ -77,8 +78,10 @@ func (obj *S3FileViewer) downloadCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if fileType == internal.FILE_TYPE {
 		ctx := obj.App().GetContext()
 		op := getObjectParams(ctx, objName)
-		res := aws.DownloadObject(op.cfg, op.bucketName, op.key)
-		obj.App().Flash().Info(res)
+		withDownloadDir(obj.App(), config.DefaultS3DownloadDir, func(dir string) {
+			path, size, err := aws.DownloadObject(op.cfg, op.bucketName, op.key, dir)
+			reportDownload(obj.App(), path, size, err)
+		})
 	}
 
 	return nil

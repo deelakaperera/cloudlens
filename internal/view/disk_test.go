@@ -10,5 +10,5 @@ func TestNewDisk(t *testing.T) {
 	disk := NewDisk("disk")
 	assert.Nil(t, disk.Init(makeCtx()))
 	assert.Equal(t, "disk", disk.Name())
-	assert.Equal(t, 10, len(disk.Hints()))
+	assert.Equal(t, 11, len(disk.Hints()))
 }

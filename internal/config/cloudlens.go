@@ -12,6 +12,8 @@ type Cloudlens struct {
 	Logoless    bool    `yaml:"logoless"`
 	Crumbsless  bool    `yaml:"crumbsless"`
 	Active      *Active `yaml:"active"`
+	// DownloadDir is the folder object downloads are saved to; empty until the user picks one.
+	DownloadDir string `yaml:"downloadDir,omitempty"`
 }
 
 // NewCloudlens create a new Cloudlens configuration.

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/derailed/tview"
@@ -21,6 +22,10 @@ type Table struct {
 	actions KeyActions
 	wide    bool
 	toast   bool
+	filter  string
+	matched int
+	total   int
+	title   string
 }
 
 // NewTable returns a new table view.
@@ -69,6 +74,25 @@ func (t *Table) ToggleWide() {
 	t.Refresh()
 }
 
+// Filter returns the active row filter, or "" when none is set.
+func (t *Table) Filter() string {
+	return t.filter
+}
+
+// SetFilter keeps only the rows whose visible cells match q and moves the
+// selection to the first match. q is a case-insensitive regular expression;
+// when q is not a valid expression (e.g. while it is still being typed) it is
+// matched as a literal substring. An empty q shows all rows.
+func (t *Table) SetFilter(q string) {
+	if q == t.filter {
+		return
+	}
+	t.filter = q
+	t.Select(1, 0)
+	t.ScrollToBeginning()
+	t.Refresh()
+}
+
 // Actions returns active menu bindings.
 func (t *Table) Actions() KeyActions {
 	return t.actions
@@ -97,19 +121,51 @@ func (t *Table) doUpdate(data *render.TableData) {
 		col++
 	}
 
+	rows := filterRows(custData.RowEvents, custData.Header, t.filter)
+	t.matched, t.total = len(rows), len(custData.RowEvents)
+
 	colIndex := custData.Header.IndexOf(t.sortCol.name, false)
-	custData.RowEvents.Sort(
+	rows.Sort(
 		colIndex,
 		custData.Header.IsTimeCol(colIndex),
 		custData.Header.IsMetricsCol(colIndex),
 		t.sortCol.asc,
 	)
 
-	for row, re := range custData.RowEvents {
+	for row, re := range rows {
 		idx, _ := data.RowEvents.FindIndex(re.Row.ID)
 		t.buildRow(row+1, re, data.RowEvents[idx], custData.Header)
 	}
 	t.updateSelection(true)
+	if r, _ := t.GetSelection(); r > len(rows) {
+		t.Select(max(len(rows), 1), 0)
+	}
+}
+
+// filterRows returns the rows whose visible fields match q (see SetFilter).
+func filterRows(rows render.RowEvents, h render.Header, q string) render.RowEvents {
+	if q == "" {
+		return rows
+	}
+	rx, err := regexp.Compile("(?i)" + q)
+	if err != nil {
+		rx = regexp.MustCompile("(?i)" + regexp.QuoteMeta(q))
+	}
+
+	out := make(render.RowEvents, 0, len(rows))
+	for _, re := range rows {
+		for c, field := range re.Row.Fields {
+			if c < len(h) && h[c].Hide {
+				continue
+			}
+			if rx.MatchString(field) {
+				out = append(out, re)
+				break
+			}
+		}
+	}
+
+	return out
 }
 
 func (t *Table) buildRow(r int, re, ore render.RowEvent, h render.Header) {
@@ -175,10 +231,26 @@ func (t *Table) Refresh() {
 	t.Update(data)
 }
 
+// SetTitle sets a custom title, such as a drill-down path, that replaces the
+// resource name. Refreshes keep it and append the active filter.
+func (t *Table) SetTitle(title string) *tview.Box {
+	t.title = title
+	t.UpdateTitle()
+	return t.Box
+}
+
 // UpdateTitle refreshes the table title.
 func (t *Table) UpdateTitle() {
-	title := strings.Join([]string{" ", strings.ToUpper(t.Resource()), " "}, "")
-	t.SetTitle(fmt.Sprintf("[aqua::b]%s", title))
+	title := t.title
+	if title == "" {
+		title = fmt.Sprintf("[aqua::b] %s ", strings.ToUpper(t.Resource()))
+	} else if t.filter != "" {
+		title += " "
+	}
+	if t.filter != "" {
+		title += fmt.Sprintf("[seagreen::b]%s[aqua::b] ", tview.Escape(fmt.Sprintf("</%s> [%d/%d]", t.filter, t.matched, t.total)))
+	}
+	t.Box.SetTitle(title)
 }
 
 // SortColCmd designates a sorted column.

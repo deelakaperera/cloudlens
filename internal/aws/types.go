@@ -24,7 +24,7 @@ type S3Object struct {
 }
 
 type BucketInfo struct {
-	EncryptionConfiguration types.ServerSideEncryptionConfiguration
+	EncryptionConfiguration *types.ServerSideEncryptionConfiguration
 	LifeCycleRules          []types.LifecycleRule
 }
 

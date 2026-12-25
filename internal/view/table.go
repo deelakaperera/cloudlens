@@ -14,6 +14,7 @@ import (
 	"github.com/atotto/clipboard"
 	"github.com/gdamore/tcell/v2"
 	"github.com/one2nc/cloudlens/internal"
+	"github.com/one2nc/cloudlens/internal/model"
 	"github.com/one2nc/cloudlens/internal/ui"
 	"github.com/rs/zerolog/log"
 )
@@ -29,12 +30,14 @@ type Table struct {
 	app        *App
 	enterFn    EnterFunc
 	bindKeysFn []BindKeysFunc
+	filterBuff *model.FishBuff
 }
 
 // NewTable returns a new viewer.
 func NewTable(res string) *Table {
 	t := Table{
-		Table: ui.NewTable(res),
+		Table:      ui.NewTable(res),
+		filterBuff: model.NewFishBuff('/', model.FilterBuffer),
 	}
 	return &t
 }
@@ -47,6 +50,8 @@ func (t *Table) Init(ctx context.Context) (err error) {
 
 	t.Table.Init(ctx)
 	t.SetInputCapture(t.keyboard)
+	t.filterBuff.AddListener(t.app.App)
+	t.filterBuff.AddListener(t)
 	t.bindKeys()
 	t.GetModel().SetRefreshRate(DefaultRefreshRate)
 
@@ -77,6 +82,12 @@ func (t *Table) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 		return evt
 	}
 
+	// Esc drops an active filter before it means "Back".
+	if key == tcell.KeyEscape && t.Filter() != "" {
+		t.filterBuff.ClearText(true)
+		return nil
+	}
+
 	if a, ok := t.Actions()[ui.AsKey(evt)]; ok {
 		return a.Action(evt)
 	}
@@ -89,6 +100,41 @@ func (t *Table) bindKeys() {
 		tcell.KeyCtrlW: ui.NewKeyAction("Toggle Wide", t.toggleWideCmd, false),
 		ui.KeyHelp:     ui.NewKeyAction("Help", t.App().helpCmd, true),
 		ui.KeyZ:        ui.NewKeyAction("CSV", t.importAsCSV, true),
+		ui.KeySlash:    ui.NewKeyAction("Filter", t.activateFilterCmd, true),
+	})
+}
+
+// activateFilterCmd opens the prompt to filter the loaded rows, vim-style.
+func (t *Table) activateFilterCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if t.app.InCmdMode() {
+		return evt
+	}
+	t.app.ResetPrompt(t.filterBuff)
+	// Redraw the prompt: it keeps listening while hidden, so it may hold stale text.
+	t.filterBuff.SetText(t.filterBuff.GetText(), "")
+
+	return nil
+}
+
+// BufferChanged applies the filter as it is typed.
+func (t *Table) BufferChanged(_, _ string) {
+	t.applyFilter()
+}
+
+// BufferCompleted applies the filter once input is accepted or cleared.
+func (t *Table) BufferCompleted(_, _ string) {
+	t.applyFilter()
+}
+
+// BufferActive indicates the filter prompt opened or closed.
+func (*Table) BufferActive(bool, model.BufferKind) {}
+
+// applyFilter updates the rows on the UI goroutine: buffer events can also
+// fire from the buffer's key-entry timer goroutine. Queued updates may run out
+// of order, so each one reads the buffer's current text.
+func (t *Table) applyFilter() {
+	t.app.QueueUpdateDraw(func() {
+		t.SetFilter(t.filterBuff.GetText())
 	})
 }
 
@@ -118,7 +164,8 @@ func (t *Table) importAsCSV(evt *tcell.EventKey) *tcell.EventKey {
 		}
 		tableData = append(tableData, row)
 	}
-	csvFileName := strings.Split(t.GetTitle(), " ")
+	// The title also carries the active filter, so name the file after the resource.
+	resName := strings.ToUpper(t.Resource())
 
 	usr, err := user.Current()
 	if err != nil {
@@ -138,14 +185,14 @@ func (t *Table) importAsCSV(evt *tcell.EventKey) *tcell.EventKey {
 		_, profile = t.app.profile().GetCurrentOption()
 		_, region = t.app.region().GetCurrentOption()
 
-		if csvFileName[len(csvFileName)-2] == "S3" || strings.Contains(csvFileName[len(csvFileName)-2], "IAM") {
-			fileSuffix = csvFileName[len(csvFileName)-2] + "-" + profile + ".csv"
+		if resName == "S3" || strings.Contains(resName, "IAM") {
+			fileSuffix = resName + "-" + profile + ".csv"
 		} else {
-			fileSuffix = csvFileName[len(csvFileName)-2] + "-" + profile + "-" + region + ".csv"
+			fileSuffix = resName + "-" + profile + "-" + region + ".csv"
 		}
 	case internal.GCP:
 		_, projectID = t.app.project().GetCurrentOption()
-		fileSuffix = csvFileName[len(csvFileName)-2] + "-" + projectID + ".csv"
+		fileSuffix = resName + "-" + projectID + ".csv"
 	}
 
 	path = filepath.Join(path + "/" + fileSuffix)

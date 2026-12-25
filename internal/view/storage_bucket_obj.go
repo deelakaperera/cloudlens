@@ -8,6 +8,7 @@ import (
 	"github.com/atotto/clipboard"
 	"github.com/gdamore/tcell/v2"
 	"github.com/one2nc/cloudlens/internal"
+	"github.com/one2nc/cloudlens/internal/config"
 	"github.com/one2nc/cloudlens/internal/gcp"
 	"github.com/one2nc/cloudlens/internal/ui"
 	"github.com/rs/zerolog/log"
@@ -81,8 +82,10 @@ func (obj *StorageFileViewer) downloadCmd(evt *tcell.EventKey) *tcell.EventKey {
 	ctx := obj.App().GetContext()
 
 	if fileType == internal.FILE_TYPE {
-		res := gcp.DownloadObject(ctx, obj.bucketName, obj.path, objName)
-		obj.App().Flash().Info(res)
+		withDownloadDir(obj.App(), config.DefaultGCSDownloadDir, func(dir string) {
+			path, size, err := gcp.DownloadObject(ctx, obj.bucketName, obj.path, objName, dir)
+			reportDownload(obj.App(), path, size, err)
+		})
 	}
 
 	return nil

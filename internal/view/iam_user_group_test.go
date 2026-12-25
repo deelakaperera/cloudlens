@@ -10,5 +10,5 @@ func TestNewIamUserGroup(t *testing.T) {
 	iamug := NewIAMUG("iam:g")
 	assert.Nil(t, iamug.Init(makeCtx()))
 	assert.Equal(t, "iam:g", iamug.Name())
-	assert.Equal(t, 9, len(iamug.Hints()))
+	assert.Equal(t, 10, len(iamug.Hints()))
 }

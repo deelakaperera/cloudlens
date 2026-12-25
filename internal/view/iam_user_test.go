@@ -10,5 +10,5 @@ func TestNewIamUser(t *testing.T) {
 	iamu := NewIAMU("iam:u")
 	assert.Nil(t, iamu.Init(makeCtx()))
 	assert.Equal(t, "iam:u", iamu.Name())
-	assert.Equal(t, 8, len(iamu.Hints()))
+	assert.Equal(t, 9, len(iamu.Hints()))
 }

@@ -10,5 +10,5 @@ func TestNewStorage(t *testing.T) {
 	s := NewStorage("storage")
 	assert.Nil(t, s.Init(makeCtx()))
 	assert.Equal(t, "storage", s.Name())
-	assert.Equal(t, 7, len(s.Hints()))
+	assert.Equal(t, 8, len(s.Hints()))
 }

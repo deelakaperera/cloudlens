@@ -10,5 +10,5 @@ func TestNewVpc(t *testing.T) {
 	vpc := NewVPC("vpc")
 	assert.Nil(t, vpc.Init(makeCtx()))
 	assert.Equal(t, "vpc", vpc.Name())
-	assert.Equal(t, 8, len(vpc.Hints()))
+	assert.Equal(t, 9, len(vpc.Hints()))
 }

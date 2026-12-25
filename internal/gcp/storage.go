@@ -3,13 +3,13 @@ package gcp
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
-	"os/user"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"cloud.google.com/go/storage"
-	"github.com/atotto/clipboard"
 	"github.com/dustin/go-humanize"
 	"github.com/one2nc/cloudlens/internal"
 	"github.com/one2nc/cloudlens/internal/config"
@@ -119,52 +119,44 @@ func GetInfoAboutBucket(ctx context.Context) ([]StorageObjResp, error) {
 	return objs, nil
 }
 
-func DownloadObject(ctx context.Context, bucketName string, path string, fileName string) string {
-
-	usr, err := user.Current()
+// DownloadObject saves the object path+fileName into dir, creating dir if needed,
+// and returns the saved file's path and size. A leading "~" in dir is the home directory.
+func DownloadObject(ctx context.Context, bucketName, path, fileName, dir string) (string, int64, error) {
+	dir, err := config.ExpandHome(dir)
 	if err != nil {
-		log.Info().Msg(fmt.Sprintf("error in getting the machine's user: %v", err))
+		return "", 0, fmt.Errorf("resolve download folder: %w", err)
 	}
-	dirPath := usr.HomeDir + "/cloudlens/gcp_storage_objects/"
-	err = os.MkdirAll(dirPath, os.ModePerm)
-	if err != nil {
-		log.Info().Msg(fmt.Sprintf("error in creating GCP storage Object directory: %v", err))
-		return ""
+	if err := os.MkdirAll(dir, os.ModePerm); err != nil {
+		return "", 0, fmt.Errorf("create download folder: %w", err)
 	}
 
 	client, err := storage.NewClient(ctx)
 	if err != nil {
-		log.Info().Msg(fmt.Sprintf("Failed to create client: %v", err))
-		return ""
+		return "", 0, fmt.Errorf("create storage client: %w", err)
 	}
 	defer client.Close()
 
-	// Open the Google Cloud Storage object for reading.
 	reader, err := client.Bucket(bucketName).Object(fmt.Sprintf("%v%v", path, fileName)).NewReader(ctx)
 	if err != nil {
-		log.Info().Msg(fmt.Sprintf("Failed to open object for reading: %v", err))
-		return ""
+		return "", 0, fmt.Errorf("open %s: %w", fileName, err)
 	}
 	defer reader.Close()
 
-	locaFileName := fileName
-	// Create a local file to save the downloaded object.
-	localFilePath := fmt.Sprintf("%v%v", dirPath, locaFileName)
+	localFilePath := filepath.Join(dir, fileName)
 	localFile, err := os.Create(localFilePath)
 	if err != nil {
-		log.Info().Msg(fmt.Sprintf("Failed to create local file: %v", err))
-		return ""
+		return "", 0, fmt.Errorf("create file: %w", err)
 	}
 	defer localFile.Close()
 
-	// Copy the object content to the local file.
-	if _, err := fmt.Fprint(localFile, reader); err != nil {
-		log.Info().Msg(fmt.Sprintf("Failed to copy object content to local file: %v", err))
-		return ""
+	n, err := io.Copy(localFile, reader)
+	if err != nil {
+		_ = localFile.Close()
+		_ = os.Remove(localFilePath)
+		return "", 0, fmt.Errorf("download %s: %w", fileName, err)
 	}
-	clipboard.WriteAll(localFilePath)
 
-	return fmt.Sprintf("%v with size %d bytes, downloaded and its path copied to the clipboard", fileName, reader.Attrs.Size)
+	return localFilePath, n, nil
 }
 
 func GetPreSignedUrl(ctx context.Context, bucketName string, path string, fileName string) string {

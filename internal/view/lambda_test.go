@@ -10,5 +10,5 @@ func TestNewLambda(t *testing.T) {
 	lambda := NewLambda("lambda")
 	assert.Nil(t, lambda.Init(makeCtx()))
 	assert.Equal(t, "lambda", lambda.Name())
-	assert.Equal(t, 9, len(lambda.Hints()))
+	assert.Equal(t, 10, len(lambda.Hints()))
 }
