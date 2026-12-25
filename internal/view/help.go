@@ -151,6 +151,10 @@ func (h *Help) showServices() model.MenuHints {
 				Mnemonic:    "rds:b",
 				Description: "View RDS backups (DB and cluster snapshots)",
 			},
+			{
+				Mnemonic:    "cloudfront",
+				Description: "View CloudFront distributions (CDN; aliases cf, cdn)",
+			},
 		}
 
 	case internal.GCP:

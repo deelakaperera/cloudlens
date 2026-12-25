@@ -53,3 +53,20 @@ func TestRDSBackupAliases(t *testing.T) {
 	_, ok := g.Get("rds:b")
 	assert.False(t, ok, "rds:b is an AWS resource")
 }
+
+func TestCloudFrontAliases(t *testing.T) {
+	a := NewAliases()
+	a.loadDefaultAliases(internal.AWS)
+	for _, alias := range []string{"cloudfront", "CLOUDFRONT", "cf", "CF", "cdn", "CDN"} {
+		res, ok := a.Get(alias)
+		assert.True(t, ok, alias)
+		assert.Equal(t, internal.LowercaseCloudFront, res, alias)
+	}
+
+	g := NewAliases()
+	g.loadDefaultAliases(internal.GCP)
+	for _, alias := range []string{"cloudfront", "cf", "cdn"} {
+		_, ok := g.Get(alias)
+		assert.False(t, ok, "%s is an AWS resource", alias)
+	}
+}

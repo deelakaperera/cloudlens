@@ -56,6 +56,7 @@ cloudlens
 | [Amazon MQ](./#amazon-mq)           | view Amazon MQ brokers and copy their web console URL                 | `mq`    |
 | [RDS](./#rds)                       | view RDS DB instances, Aurora cluster members included                | `rds`   |
 | [RDS backups](./#rds-backups)       | view RDS DB snapshots and DB cluster snapshots                        | `rds:b` |
+| [CloudFront](./#cloudfront)         | view CloudFront (CDN) distributions and copy their domain name        | `cloudfront` |
 
 ### GCP Features
 
@@ -228,6 +229,16 @@ To view <mark style="color:orange;">RDS backups</mark>, enter `rds:b` (or `rdssn
 In the RDS view, press `b` on a DB instance to view only its backups: its DB snapshots, and the DB cluster snapshots of its cluster when it belongs to one (an Aurora, DocumentDB or Neptune instance has no DB snapshots of its own).
 
 Press Enter to view a snapshot's details: identity, type and status, source instance or cluster, engine, creation and database times, copy source, storage and encryption, the source database settings, and tags. Press `j` to switch to the raw JSON and back.
+
+### CloudFront
+
+To view <mark style="color:orange;">CloudFront distributions</mark> (the AWS CDN), enter `cloudfront` (or `cf`, `cdn`) in the command prompt. The list shows each distribution's ID, CloudFront domain name (`xxx.cloudfront.net`), alternate domain names (CNAMEs; the first one and how many more, `www.example.com (+2)`), origins (the same way), status (`Deployed`, `InProgress`; a staging distribution is marked `(staging)`), whether it is enabled, price class (`All`, `200`, `100`), HTTP versions, AWS WAF web ACL, comment and last modified time. Sort with `Shift+I` (ID), `Shift+N` (domain name), `Shift+A` (aliases), `Shift+O` (origins), `Shift+S` (status), `Shift+M` (comment) and `Shift+T` (last modified).
+
+Press `c` to copy the selected distribution's CloudFront domain name to the clipboard; it is also shown in the status bar.
+
+Press Enter to view a distribution's details: identity, status and settings (price class, HTTP versions, IPv6, default root object, WAF web ACL, running invalidations), alternate domain names, viewer certificate, each origin (type, protocol and ports, origin access control or identity, Origin Shield, timeouts, custom header names; header values are left out because they are often a shared secret with the origin), origin groups, cache behaviors (path, origin, viewer protocol, allowed methods, cache policy, compression, CloudFront Functions and Lambda@Edge), custom error responses, geo restriction, standard logging and tags. Press `j` to switch to the raw JSON and back.
+
+CloudFront is a global service: cloudlens always calls its API in `us-east-1` (`cn-northwest-1` for China regions), so the list is the same whichever region is selected, and switching regions lists the same distributions again. CloudFront is a LocalStack Pro service: with the community edition (`--localstack`), the list stays empty and the status bar shows the error.
 
 ## GCP Resources
 

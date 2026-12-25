@@ -61,6 +61,9 @@ func coreViewers(vv MetaViewers) {
 	vv[internal.LowercaseRDSBackup] = MetaViewer{
 		viewerFn: NewRDSBackup,
 	}
+	vv[internal.LowercaseCloudFront] = MetaViewer{
+		viewerFn: NewCloudFront,
+	}
 	vv[internal.LowercaseStorage] = MetaViewer{
 		viewerFn: NewStorage,
 	}
