@@ -52,6 +52,9 @@ func coreViewers(vv MetaViewers) {
 	vv[internal.LowercaseLamda] = MetaViewer{
 		viewerFn: NewLambda,
 	}
+	vv[internal.LowercaseMQ] = MetaViewer{
+		viewerFn: NewMQ,
+	}
 	vv[internal.LowercaseStorage] = MetaViewer{
 		viewerFn: NewStorage,
 	}

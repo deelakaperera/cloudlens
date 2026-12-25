@@ -453,24 +453,27 @@ func (a *App) refreshSession(profile string, region string) {
 	ctx := context.WithValue(a.GetContext(), internal.KeySession, cfg)
 	a.SetContext(ctx)
 	stackedViews := a.Content.Pages.Stack.Flatten()
-	a.gotoResource(stackedViews[0], "", true)
+	// Flash first: a failed list in the new view flashes its error, which must stay.
 	a.App.Flash().Infof("Refreshing %v...", stackedViews[0])
+	a.gotoResource(stackedViews[0], "", true)
 }
 
 func (a *App) refreshProject(project string) {
 	ctx := context.WithValue(a.GetContext(), internal.KeyActiveProject, project)
 	a.SetContext(ctx)
 	stackedViews := a.Content.Pages.Stack.Flatten()
-	a.gotoResource(stackedViews[0], "", true)
+	// Flash first: a failed list in the new view flashes its error, which must stay.
 	a.App.Flash().Infof("Refreshing %v...", stackedViews[0])
+	a.gotoResource(stackedViews[0], "", true)
 }
 
 func (a *App) refreshZone(zone string) {
 	ctx := context.WithValue(a.GetContext(), internal.KeyActiveZone, zone)
 	a.SetContext(ctx)
 	stackedViews := a.Content.Pages.Stack.Flatten()
-	a.gotoResource(stackedViews[0], "", true)
+	// Flash first: a failed list in the new view flashes its error, which must stay.
 	a.App.Flash().Infof("Refreshing %v...", stackedViews[0])
+	a.gotoResource(stackedViews[0], "", true)
 }
 
 func (a *App) gotoResource(cmd, path string, clearStack bool) {

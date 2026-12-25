@@ -139,6 +139,10 @@ func (h *Help) showServices() model.MenuHints {
 				Mnemonic:    "lambda",
 				Description: "View Lamda functions",
 			},
+			{
+				Mnemonic:    "mq",
+				Description: "View Amazon MQ brokers",
+			},
 		}
 
 	case internal.GCP:

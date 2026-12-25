@@ -53,6 +53,7 @@ cloudlens
 | [EBS](./#ebs)                       | View all available EBS volumes                                        | `ebs`   |
 | [SQS](./#sqs)                       | view a list of all SQS queues                                         | `sqs`   |
 | [Lambda](./#lambda)                 | view a list of all Lambda functions                                   | `lamda` |
+| [Amazon MQ](./#amazon-mq)           | view Amazon MQ brokers and copy their web console URL                 | `mq`    |
 
 ### GCP Features
 
@@ -197,6 +198,16 @@ To view <mark style="color:orange;">SQS queues</mark>, enter `sqs` in the comman
 View all your Lambda functions easily by entering 'lambda' command in your terminal prompt.
 
 <figure><img src=".gitbook/assets/image (12).png" alt=""><figcaption></figcaption></figure>
+
+### Amazon MQ
+
+To view <mark style="color:orange;">Amazon MQ brokers</mark>, enter `mq` (or `amazonmq`, `broker`) in the command prompt. The list shows each broker's ID, name, engine and version (ActiveMQ or RabbitMQ), deployment mode, state, instance type, creation time and web console URL (two URLs for an active/standby broker, one per instance; the URL is empty while a broker is still being created). Sort with `Shift+I` (ID), `Shift+N` (name), `Shift+G` (engine), `Shift+M` (deployment mode), `Shift+S` (state) and `Shift+T` (created).
+
+Press `c` to copy the selected broker's web console URL to the clipboard. cloudlens looks the URL up again when you press the key, and the status bar shows it, so you can also read it there; for an active/standby broker it also shows the other instance's URL (only the active instance serves the console). Paste the URL in a browser and sign in with a broker user (ActiveMQ: a user with console access; RabbitMQ: the admin user set when the broker was created).
+
+Press Enter to view a broker's details: the console URL(s) first, then the engine, deployment mode, maintenance window, encryption, configuration and logs, the network settings (public accessibility, subnets, security groups), each broker instance with its IP address and endpoints, the broker users (username, console access, groups, pending change) and tags. Amazon MQ never returns user passwords: they are set when a user is created or updated and cannot be read back, so the details page says so instead of showing one. Press `j` to switch to the raw JSON and back.
+
+Amazon MQ is a LocalStack Pro service: with the community edition (`--localstack`), the list stays empty and the status bar shows the error.
 
 ## GCP Resources
 

@@ -83,6 +83,10 @@ var Registry = map[string]ResourceMeta{
 		DAO:      &dao.Lambda{},
 		Renderer: &render.Lambda{},
 	},
+	internal.LowercaseMQ: {
+		DAO:      &dao.MQ{},
+		Renderer: &render.MQ{},
+	},
 	internal.LowercaseEcsCluster: {
 		DAO:      &dao.ECSClusters{},
 		Renderer: &render.EcsClusters{},

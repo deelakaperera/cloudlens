@@ -57,7 +57,11 @@ func (b *Browser) Start() {
 	//b.GetModel().AddListener(b)
 	b.Table.Start()
 	//b.CmdBuff().AddListener(b)
-	b.Table.GetModel().Refresh(b.prepareContext())
+	// A failed list (no access, or an API the endpoint lacks, e.g. Amazon MQ on
+	// LocalStack community) would otherwise just leave the view empty.
+	if err := b.Table.GetModel().Refresh(b.prepareContext()); err != nil && b.App() != nil {
+		b.App().Flash().Errf("Listing %s failed: %v", b.Resource(), err)
+	}
 	b.Refresh()
 	// if err := b.GetModel().Watch(b.context); err != nil {
 	// 	b.App().Flash().Err(fmt.Errorf("Watcher failed for %s -- %w", b.Resource(), err))
