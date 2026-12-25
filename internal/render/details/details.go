@@ -23,6 +23,7 @@ var renderers = map[string]renderFunc{
 	internal.LowercaseSubnet: subnet,
 	internal.LowercaseEc2:    ec2Instances,
 	internal.LowercaseMQ:     mqBroker,
+	internal.LowercaseRDS:    rdsInstance,
 }
 
 // Render returns the details page of raw, the describe output of resource.

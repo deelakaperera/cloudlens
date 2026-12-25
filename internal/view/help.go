@@ -143,6 +143,10 @@ func (h *Help) showServices() model.MenuHints {
 				Mnemonic:    "mq",
 				Description: "View Amazon MQ brokers",
 			},
+			{
+				Mnemonic:    "rds",
+				Description: "View RDS DB instances",
+			},
 		}
 
 	case internal.GCP:

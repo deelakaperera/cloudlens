@@ -54,6 +54,7 @@ cloudlens
 | [SQS](./#sqs)                       | view a list of all SQS queues                                         | `sqs`   |
 | [Lambda](./#lambda)                 | view a list of all Lambda functions                                   | `lamda` |
 | [Amazon MQ](./#amazon-mq)           | view Amazon MQ brokers and copy their web console URL                 | `mq`    |
+| [RDS](./#rds)                       | view RDS DB instances, Aurora cluster members included                | `rds`   |
 
 ### GCP Features
 
@@ -208,6 +209,14 @@ Press `c` to copy the selected broker's web console URL to the clipboard. cloudl
 Press Enter to view a broker's details: the console URL(s) first, then the engine, deployment mode, maintenance window, encryption, configuration and logs, the network settings (public accessibility, subnets, security groups), each broker instance with its IP address and endpoints, the broker users (username, console access, groups, pending change) and tags. Amazon MQ never returns user passwords: they are set when a user is created or updated and cannot be read back, so the details page says so instead of showing one. Press `j` to switch to the raw JSON and back.
 
 Amazon MQ is a LocalStack Pro service: with the community edition (`--localstack`), the list stays empty and the status bar shows the error.
+
+### RDS
+
+To view <mark style="color:orange;">RDS DB instances</mark>, enter `rds` (or `db`) in the command prompt. Aurora cluster members are DB instances too, so they are listed with their cluster in the Cluster column. The list shows each instance's identifier, cluster, engine and version, class, status, Multi-AZ, endpoint (`address:port`, empty while the instance is being created), allocated storage in GB (`-` for Aurora, DocumentDB and Neptune, whose storage belongs to the cluster), VPC and creation time. Sort with `Shift+I` (identifier), `Shift+L` (cluster), `Shift+G` (engine), `Shift+A` (class), `Shift+S` (status) and `Shift+T` (created).
+
+Press Enter to view an instance's details: identity, engine and pending changes, read replicas, connectivity (endpoint, VPC, subnet group and subnets, availability zones, security groups), storage and encryption, backup and maintenance settings, monitoring, parameter and option groups, and tags. Press `j` to switch to the raw JSON and back.
+
+RDS is a LocalStack Pro service: with the community edition (`--localstack`), the list stays empty and the status bar shows the error.
 
 ## GCP Resources
 

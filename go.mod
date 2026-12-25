@@ -23,6 +23,7 @@ require (
 	github.com/atotto/clipboard v0.1.4
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.89.2
 	github.com/aws/aws-sdk-go-v2/service/mq v1.39.2
+	github.com/aws/aws-sdk-go-v2/service/rds v1.123.2
 	github.com/charmbracelet/glamour v1.0.0
 	github.com/cheggaaa/pb/v3 v3.2.0
 	github.com/google/go-github/v50 v50.2.0
