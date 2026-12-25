@@ -55,6 +55,7 @@ cloudlens
 | [Lambda](./#lambda)                 | view a list of all Lambda functions                                   | `lamda` |
 | [Amazon MQ](./#amazon-mq)           | view Amazon MQ brokers and copy their web console URL                 | `mq`    |
 | [RDS](./#rds)                       | view RDS DB instances, Aurora cluster members included                | `rds`   |
+| [RDS backups](./#rds-backups)       | view RDS DB snapshots and DB cluster snapshots                        | `rds:b` |
 
 ### GCP Features
 
@@ -217,6 +218,16 @@ To view <mark style="color:orange;">RDS DB instances</mark>, enter `rds` (or `db
 Press Enter to view an instance's details: identity, engine and pending changes, read replicas, connectivity (endpoint, VPC, subnet group and subnets, availability zones, security groups), storage and encryption, backup and maintenance settings, monitoring, parameter and option groups, and tags. Press `j` to switch to the raw JSON and back.
 
 RDS is a LocalStack Pro service: with the community edition (`--localstack`), the list stays empty and the status bar shows the error.
+
+Press `b` on an instance to view its backups (see [RDS backups](./#rds-backups)).
+
+### RDS backups
+
+To view <mark style="color:orange;">RDS backups</mark>, enter `rds:b` (or `rdssnap`, `dbbackups`) in the command prompt. The list shows the DB snapshots (automated, manual and those of AWS Backup) and the DB cluster snapshots (Aurora, DocumentDB, Neptune and Multi-AZ DB clusters) of the region: snapshot identifier, source (the DB instance or DB cluster), kind (`instance` or `cluster`), type (`manual`, `automated`, `awsbackup`, ...), engine and version, status (with the progress of a snapshot being made), size in GB (`-` for Aurora, DocumentDB and Neptune), encryption and creation time. Sort with `Shift+I` (identifier), `Shift+O` (source), `Shift+K` (kind), `Shift+Y` (type), `Shift+G` (engine), `Shift+S` (status) and `Shift+T` (created).
+
+In the RDS view, press `b` on a DB instance to view only its backups: its DB snapshots, and the DB cluster snapshots of its cluster when it belongs to one (an Aurora, DocumentDB or Neptune instance has no DB snapshots of its own).
+
+Press Enter to view a snapshot's details: identity, type and status, source instance or cluster, engine, creation and database times, copy source, storage and encryption, the source database settings, and tags. Press `j` to switch to the raw JSON and back.
 
 ## GCP Resources
 

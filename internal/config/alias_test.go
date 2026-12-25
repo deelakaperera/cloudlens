@@ -36,3 +36,20 @@ func TestRDSAliases(t *testing.T) {
 	_, ok := g.Get("rds")
 	assert.False(t, ok, "rds is an AWS resource")
 }
+
+func TestRDSBackupAliases(t *testing.T) {
+	a := NewAliases()
+	a.loadDefaultAliases(internal.AWS)
+	for _, alias := range []string{"rds:b", "RDS:B", "rdssnap", "dbbackups"} {
+		res, ok := a.Get(alias)
+		assert.True(t, ok, alias)
+		assert.Equal(t, internal.LowercaseRDSBackup, res, alias)
+	}
+	res, _ := a.Get("db")
+	assert.Equal(t, internal.LowercaseRDS, res, "db still opens the instances")
+
+	g := NewAliases()
+	g.loadDefaultAliases(internal.GCP)
+	_, ok := g.Get("rds:b")
+	assert.False(t, ok, "rds:b is an AWS resource")
+}

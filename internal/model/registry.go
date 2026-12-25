@@ -91,6 +91,10 @@ var Registry = map[string]ResourceMeta{
 		DAO:      &dao.RDS{},
 		Renderer: &render.RDS{},
 	},
+	internal.LowercaseRDSBackup: {
+		DAO:      &dao.RDSBackup{},
+		Renderer: &render.RDSBackup{},
+	},
 	internal.LowercaseEcsCluster: {
 		DAO:      &dao.ECSClusters{},
 		Renderer: &render.EcsClusters{},
