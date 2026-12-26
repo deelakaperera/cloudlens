@@ -7,6 +7,7 @@ import (
 
 	awsV2 "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
+	"github.com/aws/aws-sdk-go-v2/service/iam/types"
 	"github.com/one2nc/cloudlens/internal/config"
 	"github.com/rs/zerolog/log"
 )
@@ -39,24 +40,26 @@ func GetUsers(cfg awsV2.Config) []IAMUSerResp {
 	return users
 }
 
-func GetUserGroups(cfg awsV2.Config) []IAMUSerGroupResp {
-	iamSrv := iam.NewFromConfig(cfg)
-	result, err := iamSrv.ListGroups(context.Background(), &iam.ListGroupsInput{})
+// GetUserGroups lists the IAM groups of the account.
+func GetUserGroups(cfg awsV2.Config) ([]IAMUSerGroupResp, error) {
+	groups, err := iamPages(context.Background(),
+		iam.NewListGroupsPaginator(iam.NewFromConfig(cfg), &iam.ListGroupsInput{}),
+		func(o *iam.ListGroupsOutput) []types.Group { return o.Groups })
 	if err != nil {
 		log.Info().Msg(fmt.Sprintf("Error in fetching Iam Groups: , err: %v", err))
-		return nil
+		return nil, err
 	}
 	var userGroups []IAMUSerGroupResp
-	for _, u := range result.Groups {
+	for _, u := range groups {
 		userGroup := &IAMUSerGroupResp{
-			GroupId:   *u.GroupId,
-			GroupName: *u.GroupName,
-			ARN:       *u.Arn,
+			GroupId:   awsV2.ToString(u.GroupId),
+			GroupName: awsV2.ToString(u.GroupName),
+			ARN:       awsV2.ToString(u.Arn),
 			// CreationTime: fmt.Sprintf("%v",*u.CreateDate), Created time is not coming from sdk
 		}
 		userGroups = append(userGroups, *userGroup)
 	}
-	return userGroups
+	return userGroups, nil
 }
 
 func GetGroupUsers(cfg awsV2.Config, grpName string) []IAMUSerResp {

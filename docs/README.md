@@ -48,7 +48,7 @@ cloudlens
 | [VPC](./#vpc)                       | view all  VPC's, their associated subnets and metadata, including JSON data | `vpc`   |
 | [Security Group](./#security-group) | Security Groups and their associated metadata                         | `sg`    |
 | [IAM users](./#iam-users)           | view all IAM users and their associated metadata                      | `iam:u` |
-| [IAM Groups](./#iam-group)          | view all IAM users groups                                             | `iam:g` |
+| [IAM Groups](./#iam-group)          | view all IAM users groups, their users and policies                   | `iam:g` |
 | [IAM Roles](./#iam-roles)           | view all IAM Roles                                                    | `iam:r` |
 | [EBS](./#ebs)                       | View all available EBS volumes                                        | `ebs`   |
 | [SQS](./#sqs)                       | view a list of all SQS queues                                         | `sqs`   |
@@ -168,7 +168,7 @@ To view <mark style="color:yellow;">IAM users</mark>, enter `iam:u` in the comma
 
 ### IAM Group
 
-To view <mark style="color:purple;">IAM groups</mark>, enter `iam:g` in the command prompt to display a list of groups. Selecting a specific group and pressing Shift+P will display its users. To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
+To view <mark style="color:purple;">IAM groups</mark>, enter `iam:g` in the command prompt to display a list of groups. Select a group and press `d` to display its details: ID, ARN, path, creation date, users, attached managed policies and inline policies with their statements (press `j` to switch to the raw JSON and back). Pressing Enter lists only its users, and `Shift+P` only its attached policies. To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
 
 <figure><img src=".gitbook/assets/image (20).png" alt="IAM Group"><figcaption><p>IAM Group</p></figcaption></figure>
 

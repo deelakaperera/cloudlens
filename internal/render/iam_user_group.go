@@ -25,7 +25,8 @@ func (iamug IAMUG) Render(o interface{}, ns string, row *Row) error {
 		return fmt.Errorf("Expected iamugResp, but got %T", o)
 	}
 
-	row.ID = ns
+	// Group names are unique in the account; describe takes the name.
+	row.ID = iamugResp.GroupName
 	row.Fields = Fields{
 		iamugResp.GroupId,
 		iamugResp.GroupName,

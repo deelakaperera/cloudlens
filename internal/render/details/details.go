@@ -28,6 +28,7 @@ var renderers = map[string]renderFunc{
 	internal.LowercaseCloudFront:   cloudFrontDistribution,
 	internal.LowercaseEKS:          eksCluster,
 	internal.LowercaseEKSNodegroup: eksNodegroup,
+	internal.LowercaseIamGroup:     iamGroup,
 }
 
 // Render returns the details page of raw, the describe output of resource.

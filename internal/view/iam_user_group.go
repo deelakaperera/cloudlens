@@ -28,7 +28,20 @@ func (iamug IAMUG) bindKeys(aa ui.KeyActions) {
 		tcell.KeyEscape: ui.NewKeyAction("Back", iamug.App().PrevCmd, false),
 		tcell.KeyEnter:  ui.NewKeyAction("Group Users", iamug.enterCmd, false),
 		ui.KeyShiftP:    ui.NewKeyAction("View", iamug.policyCmd, true),
+		ui.KeyD:         ui.NewKeyAction("Details", iamug.detailsCmd, true),
 	})
+}
+
+// detailsCmd opens the details of the selected group.
+func (iamug *IAMUG) detailsCmd(evt *tcell.EventKey) *tcell.EventKey {
+	t := iamug.GetTable()
+	name, ok := t.GetRowID(t.GetSelectedRowIndex())
+	if !ok || name == "" || t.GetSelectedItem() == "" {
+		return nil
+	}
+	describeResource(iamug.App(), t.GetModel(), iamug.Resource(), name)
+	iamug.App().Flash().Info("IAM group: " + name)
+	return nil
 }
 
 func (iamug *IAMUG) policyCmd(evt *tcell.EventKey) *tcell.EventKey {
