@@ -3,41 +3,36 @@ package aws
 import (
 	"context"
 	"fmt"
-	"time"
 
 	awsV2 "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/aws/aws-sdk-go-v2/service/iam/types"
-	"github.com/one2nc/cloudlens/internal/config"
 	"github.com/rs/zerolog/log"
 )
 
-func GetUsers(cfg awsV2.Config) []IAMUSerResp {
-	iamSrv := iam.NewFromConfig(cfg)
-	result, err := iamSrv.ListUsers(context.Background(), &iam.ListUsersInput{})
+// GetUsers lists the IAM users of the account.
+func GetUsers(cfg awsV2.Config) ([]IAMUSerResp, error) {
+	result, err := iamPages(context.Background(),
+		iam.NewListUsersPaginator(iam.NewFromConfig(cfg), &iam.ListUsersInput{}),
+		func(o *iam.ListUsersOutput) []types.User { return o.Users })
 	if err != nil {
 		log.Info().Msg(fmt.Sprintf("Error in fetching Iam users: ,  err: %v", err))
-		return nil
+		return nil, err
 	}
 	var users []IAMUSerResp
-	for _, u := range result.Users {
-		launchTime := u.CreateDate
-		localZone, err := config.GetLocalTimeZone() // Empty string loads the local timezone
-		if err != nil {
-			fmt.Println("Error loading local timezone:", err)
-			return nil
+	for _, u := range result {
+		user := IAMUSerResp{
+			UserId:   awsV2.ToString(u.UserId),
+			UserName: awsV2.ToString(u.UserName),
+			ARN:      awsV2.ToString(u.Arn),
 		}
-		loc, _ := time.LoadLocation(localZone)
-		IST := launchTime.In(loc)
-		user := &IAMUSerResp{
-			UserId:       *u.UserId,
-			UserName:     *u.UserName,
-			ARN:          *u.Arn,
-			CreationTime: IST.Format("Mon Jan _2 15:04:05 2006"),
+		if u.CreateDate != nil {
+			// UTC, as in the other lists (config.GetLocalTimeZone).
+			user.CreationTime = u.CreateDate.UTC().Format("Mon Jan _2 15:04:05 2006")
 		}
-		users = append(users, *user)
+		users = append(users, user)
 	}
-	return users
+	return users, nil
 }
 
 // GetUserGroups lists the IAM groups of the account.
@@ -62,27 +57,25 @@ func GetUserGroups(cfg awsV2.Config) ([]IAMUSerGroupResp, error) {
 	return userGroups, nil
 }
 
-func GetGroupUsers(cfg awsV2.Config, grpName string) []IAMUSerResp {
-	iamSrv := iam.NewFromConfig(cfg)
-	result, err := iamSrv.GetGroup(context.Background(), &iam.GetGroupInput{
-		GroupName: &grpName,
-	})
+// GetGroupUsers lists the users of the group grpName.
+func GetGroupUsers(cfg awsV2.Config, grpName string) ([]IAMUSerResp, error) {
+	result, err := iamPages(context.Background(),
+		iam.NewGetGroupPaginator(iam.NewFromConfig(cfg), &iam.GetGroupInput{GroupName: &grpName}),
+		func(o *iam.GetGroupOutput) []types.User { return o.Users })
 	if err != nil {
 		log.Info().Msg(fmt.Sprintf("Error in fetching Iam users of the Group: %s,  err: %v", grpName, err))
-		return nil
+		return nil, err
 	}
-
 	var users []IAMUSerResp
-	for _, u := range result.Users {
-		user := &IAMUSerResp{
-			UserId:   *u.UserId,
-			UserName: *u.UserName,
-			ARN:      *u.Arn,
+	for _, u := range result {
+		users = append(users, IAMUSerResp{
+			UserId:   awsV2.ToString(u.UserId),
+			UserName: awsV2.ToString(u.UserName),
+			ARN:      awsV2.ToString(u.Arn),
 			// CreationTime: , Created time is not coming from sdk
-		}
-		users = append(users, *user)
+		})
 	}
-	return users
+	return users, nil
 }
 
 // GetPoliciesOfGrp lists the managed policies attached to the group grpName.

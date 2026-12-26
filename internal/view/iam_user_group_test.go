@@ -18,6 +18,7 @@ func TestNewIamUserGroup(t *testing.T) {
 	assert.Nil(t, iamug.Init(makeCtx()))
 	assert.Equal(t, "iam:g", iamug.Name())
 	assert.Equal(t, 11, len(iamug.Hints()))
+	assert.Equal(t, "Managed Policies", iamug.Actions()[ui.KeyShiftP].Description)
 }
 
 // d describes the selected group by name, although the first column is its

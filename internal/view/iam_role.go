@@ -26,7 +26,7 @@ func (ir IamRole) bindKeys(aa ui.KeyActions) {
 		ui.KeyShiftN:    ui.NewKeyAction("Sort Role-Name", ir.GetTable().SortColCmd("Role-Name", true), true),
 		ui.KeyShiftD:    ui.NewKeyAction("Sort Created-Date", ir.GetTable().SortColCmd("Created-Date", true), true),
 		tcell.KeyEscape: ui.NewKeyAction("Back", ir.App().PrevCmd, true),
-		ui.KeyShiftP:    ui.NewKeyAction("View", ir.policyCmd, true),
+		ui.KeyShiftP:    ui.NewKeyAction("Managed Policies", ir.policyCmd, true),
 		tcell.KeyEnter:  ui.NewKeyAction("View Permissions", ir.enterCmd, true),
 		ui.KeyD:         ui.NewKeyAction("Details", ir.detailsCmd, true),
 	})

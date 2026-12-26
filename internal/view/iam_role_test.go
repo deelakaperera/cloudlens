@@ -20,6 +20,7 @@ func TestNewIamRole(t *testing.T) {
 	assert.Nil(t, iamr.Init(makeCtx()))
 	assert.Equal(t, "iam:r", iamr.Name())
 	assert.Equal(t, 11, len(iamr.Hints()))
+	assert.Equal(t, "Managed Policies", iamr.Actions()[ui.KeyShiftP].Description)
 }
 
 // Enter shows what the selected role allows and d its metadata, from the list

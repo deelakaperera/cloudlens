@@ -27,7 +27,7 @@ func (iamug IAMUG) bindKeys(aa ui.KeyActions) {
 		ui.KeyShiftD:    ui.NewKeyAction("Sort Created-Date", iamug.GetTable().SortColCmd("Created-Date", true), true),
 		tcell.KeyEscape: ui.NewKeyAction("Back", iamug.App().PrevCmd, false),
 		tcell.KeyEnter:  ui.NewKeyAction("Group Users", iamug.enterCmd, false),
-		ui.KeyShiftP:    ui.NewKeyAction("View", iamug.policyCmd, true),
+		ui.KeyShiftP:    ui.NewKeyAction("Managed Policies", iamug.policyCmd, true),
 		ui.KeyD:         ui.NewKeyAction("Details", iamug.detailsCmd, true),
 	})
 }

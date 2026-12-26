@@ -277,3 +277,34 @@ func TestGetIamRoles(t *testing.T) {
 	_, err = GetIamRoles(iamStub{"ListRoles": "!AccessDenied"}.config(t))
 	assert.ErrorContains(t, err, "AccessDenied")
 }
+
+func TestGetUsers(t *testing.T) {
+	got, err := GetUsers(iamStub{
+		"ListUsers":    `<Users><member><UserName>ann</UserName><UserId>AIDA1</UserId><Arn>arn:ann</Arn><CreateDate>2024-05-06T07:08:09Z</CreateDate></member></Users>` + iamMore,
+		"ListUsers|m2": iamUser("bob") + iamLast,
+	}.config(t))
+	require.NoError(t, err)
+	assert.Equal(t, []IAMUSerResp{
+		{UserId: "AIDA1", UserName: "ann", ARN: "arn:ann", CreationTime: "Mon May  6 07:08:09 2024"},
+		{UserName: "bob"},
+	}, got)
+
+	_, err = GetUsers(iamStub{"ListUsers": "!AccessDenied"}.config(t))
+	assert.ErrorContains(t, err, "AccessDenied")
+	_, err = GetUsers(iamStub{"ListUsers": iamUser("ann") + iamMore, "ListUsers|m2": "!AccessDenied"}.config(t))
+	assert.ErrorContains(t, err, "AccessDenied", "a failed page fails the list")
+}
+
+func TestGetGroupUsers(t *testing.T) {
+	got, err := GetGroupUsers(iamStub{
+		"GetGroup":    iamDevs + `<Users><member><UserName>ann</UserName><UserId>AIDA1</UserId><Arn>arn:ann</Arn></member></Users>` + iamMore,
+		"GetGroup|m2": iamDevs + iamUser("bob") + iamLast,
+	}.config(t), "devs")
+	require.NoError(t, err)
+	assert.Equal(t, []IAMUSerResp{{UserId: "AIDA1", UserName: "ann", ARN: "arn:ann"}, {UserName: "bob"}}, got)
+
+	_, err = GetGroupUsers(iamStub{"GetGroup": "!AccessDenied"}.config(t), "devs")
+	assert.ErrorContains(t, err, "AccessDenied")
+	_, err = GetGroupUsers(iamStub{"GetGroup": iamDevs + iamUser("ann") + iamMore, "GetGroup|m2": "!AccessDenied"}.config(t), "devs")
+	assert.ErrorContains(t, err, "AccessDenied", "a failed page fails the list")
+}

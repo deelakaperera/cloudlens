@@ -7,7 +7,6 @@ import (
 	awsV2 "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/one2nc/cloudlens/internal"
 	"github.com/one2nc/cloudlens/internal/aws"
-	"github.com/rs/zerolog/log"
 )
 
 type IamGroupUser struct {
@@ -22,10 +21,13 @@ func (igu *IamGroupUser) Init(ctx context.Context) {
 func (igu *IamGroupUser) List(ctx context.Context) ([]Object, error) {
 	cfg, ok := ctx.Value(internal.KeySession).(awsV2.Config)
 	if !ok {
-		log.Err(fmt.Errorf("conversion err: Expected awsV2.Config but got %v", cfg))
+		return nil, errNoAWSSession
 	}
 	gp := fmt.Sprintf("%v", ctx.Value(internal.GroupName))
-	groupUsers := aws.GetGroupUsers(cfg, gp)
+	groupUsers, err := aws.GetGroupUsers(cfg, gp)
+	if err != nil {
+		return nil, err
+	}
 	objs := make([]Object, len(groupUsers))
 	for i, obj := range groupUsers {
 		objs[i] = obj
