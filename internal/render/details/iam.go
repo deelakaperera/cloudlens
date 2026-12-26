@@ -34,6 +34,91 @@ func iamGroup(p *page, doc any) bool {
 	return true
 }
 
+// iamRole renders the describe document of an IAM role's metadata
+// (internal/aws GetIAMRoleDescription).
+func iamRole(p *page, doc any) bool {
+	r := at(doc, "Role")
+	if strAt(r, "RoleName") == "" {
+		return false
+	}
+
+	lastUsed := joinNonEmpty(strAt(r, "RoleLastUsed", "LastUsedDate"), strAt(r, "RoleLastUsed", "Region"))
+	if lastUsed == "" {
+		lastUsed = "(no use recorded)"
+	}
+	session := strAt(r, "MaxSessionDuration")
+	if session != "" {
+		session += " seconds"
+	}
+	p.heading(0, "ROLE")
+	p.fields(0, []field{
+		{"Name", strAt(r, "RoleName")},
+		{"ID", strAt(r, "RoleId")},
+		{"ARN", strAt(r, "Arn")},
+		{"Path", strAt(r, "Path")},
+		{"Description", strAt(r, "Description")},
+		{"Created", strAt(r, "CreateDate")},
+		{"Max session", session},
+		{"Last used", lastUsed},
+		{"Permissions boundary", firstNonEmpty(strAt(r, "PermissionsBoundary", "PermissionsBoundaryArn"), "(none)")},
+	})
+
+	p.heading(0, "TRUST POLICY")
+	writePolicyDocument(p, 0, at(r, "AssumeRolePolicyDocument"))
+	writeTags(p, at(r, "Tags"))
+	return true
+}
+
+// iamRolePermissions renders the describe document of what an IAM role allows
+// (internal/aws GetIAMRolePermissions).
+func iamRolePermissions(p *page, doc any) bool {
+	name := strAt(doc, "RoleName")
+	if name == "" {
+		return false
+	}
+	p.heading(0, "ROLE PERMISSIONS")
+	p.fields(0, []field{{"Role", name}})
+	writeManagedPolicies(p, doc)
+	writeInlinePolicies(p, doc)
+	return true
+}
+
+// writeManagedPolicies writes the ATTACHED MANAGED POLICIES section of an IAM
+// describe document whose AttachedPolicies have the document of their default
+// version: each of them with its document, or the AttachedPoliciesError.
+func writeManagedPolicies(p *page, doc any) {
+	const title = "ATTACHED MANAGED POLICIES"
+	if e := strAt(doc, "AttachedPoliciesError"); e != "" {
+		p.heading(0, title)
+		p.line(0, "(could not be read: "+e+")")
+		return
+	}
+	policies := arr(at(doc, "AttachedPolicies"))
+	p.heading(0, fmt.Sprintf("%s (%d)", title, len(policies)))
+	if len(policies) == 0 {
+		p.line(0, "(none)")
+	}
+	for _, m := range policies {
+		p.heading(2, strAt(m, "PolicyName"))
+		p.fields(2, []field{
+			{"ARN", strAt(m, "PolicyArn")},
+			{"Default version", strAt(m, "DefaultVersionId")},
+		})
+		p.gap()
+		writeDescribedPolicy(p, 2, m)
+	}
+}
+
+// writeDescribedPolicy writes the PolicyDocument of a policy in an IAM
+// describe document, or its PolicyDocumentError.
+func writeDescribedPolicy(p *page, indent int, policy any) {
+	if e := strAt(policy, "PolicyDocumentError"); e != "" {
+		p.line(indent, "(document could not be read: "+e+")")
+		return
+	}
+	writePolicyDocument(p, indent, at(policy, "PolicyDocument"))
+}
+
 // writeAttachedPolicies writes the ATTACHED MANAGED POLICIES table of an IAM
 // describe document: its AttachedPolicies, or its AttachedPoliciesError.
 func writeAttachedPolicies(p *page, doc any) {
@@ -68,11 +153,7 @@ func writeInlinePolicies(p *page, doc any) {
 	}
 	for _, i := range policies {
 		p.heading(2, strAt(i, "PolicyName"))
-		if e := strAt(i, "PolicyDocumentError"); e != "" {
-			p.line(2, "(document could not be read: "+e+")")
-			continue
-		}
-		writePolicyDocument(p, 2, at(i, "PolicyDocument"))
+		writeDescribedPolicy(p, 2, i)
 	}
 }
 

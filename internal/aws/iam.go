@@ -127,32 +127,29 @@ func GetPoliciesOfUser(cfg awsV2.Config, usrName string) []IAMUSerPolicyResponse
 	return usersPolicy
 }
 
-func GetIamRoles(cfg awsV2.Config) []IamRoleResp {
-	iamSrv := iam.NewFromConfig(cfg)
-	result, err := iamSrv.ListRoles(context.Background(), &iam.ListRolesInput{})
+// GetIamRoles lists the IAM roles of the account.
+func GetIamRoles(cfg awsV2.Config) ([]IamRoleResp, error) {
+	result, err := iamPages(context.Background(),
+		iam.NewListRolesPaginator(iam.NewFromConfig(cfg), &iam.ListRolesInput{}),
+		func(o *iam.ListRolesOutput) []types.Role { return o.Roles })
 	if err != nil {
 		log.Info().Msg(fmt.Sprintf("Error in fetching Iam roles,  err: %v", err))
-		return nil
+		return nil, err
 	}
 	var roles []IamRoleResp
-	for _, r := range result.Roles {
-		launchTime := r.CreateDate
-		localZone, err := config.GetLocalTimeZone() // Empty string loads the local timezone
-		if err != nil {
-			fmt.Println("Error loading local timezone:", err)
-			return nil
+	for _, r := range result {
+		role := IamRoleResp{
+			RoleId:   awsV2.ToString(r.RoleId),
+			RoleName: awsV2.ToString(r.RoleName),
+			ARN:      awsV2.ToString(r.Arn),
 		}
-		loc, _ := time.LoadLocation(localZone)
-		IST := launchTime.In(loc)
-		role := &IamRoleResp{
-			RoleId:       *r.RoleId,
-			RoleName:     *r.RoleName,
-			ARN:          *r.Arn,
-			CreationTime: IST.Format("Mon Jan _2 15:04:05 2006"),
+		if r.CreateDate != nil {
+			// UTC, as in the other lists (config.GetLocalTimeZone).
+			role.CreationTime = r.CreateDate.UTC().Format("Mon Jan _2 15:04:05 2006")
 		}
-		roles = append(roles, *role)
+		roles = append(roles, role)
 	}
-	return roles
+	return roles, nil
 }
 
 func GetPoliciesOfRoles(cfg awsV2.Config, roleName string) []IamRolePolicyResponse {

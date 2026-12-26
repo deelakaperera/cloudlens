@@ -25,7 +25,8 @@ func (ir IamRole) Render(o interface{}, ns string, row *Row) error {
 		return fmt.Errorf("expected iam role didn't receive, but got %T", o)
 	}
 
-	row.ID = ns
+	// Role names are unique in the account; describe takes the name.
+	row.ID = irResp.RoleName
 	row.Fields = Fields{
 		irResp.RoleId,
 		irResp.RoleName,

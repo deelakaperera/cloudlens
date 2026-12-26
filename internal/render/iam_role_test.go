@@ -15,7 +15,7 @@ func TestIamRoleRender(t *testing.T) {
 	err := iamRole.Render(resp, "iamRole", &r)
 
 	assert.Nil(t, err)
-	assert.Equal(t, "iamRole", r.ID)
+	assert.Equal(t, "role", r.ID)
 
 	e := Fields{"iam-role-1", "role", "arn:aws:iam:00000000000:role/role-1", "9:00:00"}
 	assert.Equal(t, e, r.Fields[0:])

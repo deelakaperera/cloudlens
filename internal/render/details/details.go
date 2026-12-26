@@ -29,6 +29,8 @@ var renderers = map[string]renderFunc{
 	internal.LowercaseEKS:          eksCluster,
 	internal.LowercaseEKSNodegroup: eksNodegroup,
 	internal.LowercaseIamGroup:     iamGroup,
+	internal.LowercaseIamRole:      iamRole,
+	internal.RolePermissions:       iamRolePermissions,
 }
 
 // Render returns the details page of raw, the describe output of resource.

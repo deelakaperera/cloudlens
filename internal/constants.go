@@ -116,6 +116,7 @@ const (
 	UserPolicy            string     = "User Policy"
 	UserGroupPolicy       string     = "User Group Policy"
 	RolePolicy            string     = "Role Policy"
+	RolePermissions       string     = "Role Permissions"
 	GroupUsers            string     = "Group Users"
 )
 

@@ -1,6 +1,7 @@
 package aws
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,12 +11,14 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 // iamStub answers the IAM query API. The key is "<Action>", followed by
-// "|<PolicyName>" and "|<Marker>" when the request has them; the value is the
+// "|<PolicyName>", "|<PolicyArn>", "|<VersionId>" and "|<Marker>" for those
+// the request has; the value is the
 // XML inside <ActionResult>, or "!<code>" for a 403 error with that code.
 type iamStub map[string]string
 
@@ -25,7 +28,7 @@ func (s iamStub) config(t *testing.T) aws.Config {
 		_ = r.ParseForm()
 		action := r.Form.Get("Action")
 		key := action
-		for _, p := range []string{"PolicyName", "Marker"} {
+		for _, p := range []string{"PolicyName", "PolicyArn", "VersionId", "Marker"} {
 			if v := r.Form.Get(p); v != "" {
 				key += "|" + v
 			}
@@ -188,4 +191,87 @@ func TestIAMPolicyDocument(t *testing.T) {
 			assert.Equal(t, u.want, string(iamPolicyDocument(u.doc)))
 		})
 	}
+}
+
+func TestGetIAMRoleDescription(t *testing.T) {
+	raw, err := GetIAMRoleDescription(iamStub{
+		"GetRole": `<Role><RoleName>app</RoleName><RoleId>AROA1</RoleId><Path>/svc/</Path><Arn>arn:app</Arn>` +
+			`<CreateDate>2024-05-06T07:08:09Z</CreateDate><Description>d</Description><MaxSessionDuration>7200</MaxSessionDuration>` +
+			`<AssumeRolePolicyDocument>%7B%22Statement%22%3A%7B%22Resource%22%3A%22a+b%2Fc%26d%22%7D%7D</AssumeRolePolicyDocument>` +
+			`<PermissionsBoundary><PermissionsBoundaryType>Policy</PermissionsBoundaryType><PermissionsBoundaryArn>arn:b</PermissionsBoundaryArn></PermissionsBoundary>` +
+			`<RoleLastUsed><LastUsedDate>2024-06-07T08:09:10Z</LastUsedDate><Region>eu-west-1</Region></RoleLastUsed>` +
+			`<Tags><member><Key>team</Key><Value>x</Value></member></Tags></Role>`,
+	}.config(t), "app")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"Role": {"RoleName": "app", "RoleId": "AROA1", "Path": "/svc/", "Arn": "arn:app",
+		"CreateDate": "2024-05-06T07:08:09Z", "Description": "d", "MaxSessionDuration": 7200,
+		"AssumeRolePolicyDocument": {"Statement": {"Resource": "a+b/c&d"}},
+		"PermissionsBoundary": {"PermissionsBoundaryType": "Policy", "PermissionsBoundaryArn": "arn:b"},
+		"RoleLastUsed": {"LastUsedDate": "2024-06-07T08:09:10Z", "Region": "eu-west-1"},
+		"Tags": [{"Key": "team", "Value": "x"}]}}`, raw)
+
+	_, err = GetIAMRoleDescription(iamStub{"GetRole": "!NoSuchEntity"}.config(t), "gone")
+	assert.ErrorContains(t, err, "NoSuchEntity")
+	_, err = GetIAMRoleDescription(iamStub{"GetRole": ""}.config(t), "gone")
+	assert.ErrorContains(t, err, "IAM role gone not found")
+}
+
+func TestGetIAMRolePermissions(t *testing.T) {
+	version := func(id string) string { return `<Policy><DefaultVersionId>` + id + `</DefaultVersionId></Policy>` }
+	raw, err := GetIAMRolePermissions(iamStub{
+		"ListAttachedRolePolicies":    iamAttached("one") + iamMore,
+		"ListAttachedRolePolicies|m2": iamAttached("two") + iamLast,
+		"GetPolicy|arn:one":           version("v3"),
+		"GetPolicyVersion|arn:one|v3": `<PolicyVersion><VersionId>v3</VersionId><Document>%7B%22a%22%3A%22x+y%22%7D</Document></PolicyVersion>`,
+		"GetPolicy|arn:two":           version("v1"),
+		"GetPolicyVersion|arn:two|v1": "!AccessDenied",
+		"ListRolePolicies":            iamNames("logs") + iamMore,
+		"ListRolePolicies|m2":         iamNames("secret") + iamLast,
+		"GetRolePolicy|logs":          `<PolicyDocument>%7B%22b%22%3A1%7D</PolicyDocument>`,
+		"GetRolePolicy|secret":        "!AccessDenied",
+	}.config(t), "app")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"RoleName": "app",
+		"AttachedPolicies": [
+			{"PolicyName": "one", "PolicyArn": "arn:one", "DefaultVersionId": "v3", "PolicyDocument": {"a": "x+y"}},
+			{"PolicyName": "two", "PolicyArn": "arn:two", "DefaultVersionId": "", "PolicyDocument": null, "PolicyDocumentError": "AccessDenied: not authorized"}],
+		"InlinePolicies": [
+			{"PolicyName": "logs", "PolicyDocument": {"b": 1}},
+			{"PolicyName": "secret", "PolicyDocument": null, "PolicyDocumentError": "AccessDenied: not authorized"}]}`, raw)
+}
+
+// No policies and policies that may not be listed are told apart.
+func TestGetIAMRolePermissionsEmptyAndDenied(t *testing.T) {
+	raw, err := GetIAMRolePermissions(iamStub{"ListAttachedRolePolicies": "", "ListRolePolicies": ""}.config(t), "app")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"RoleName": "app", "AttachedPolicies": [], "InlinePolicies": []}`, raw)
+
+	raw, err = GetIAMRolePermissions(iamStub{
+		"ListAttachedRolePolicies": "!AccessDenied", "ListRolePolicies": "!AccessDenied",
+	}.config(t), "app")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"RoleName": "app",
+		"AttachedPolicies": null, "AttachedPoliciesError": "AccessDenied: not authorized",
+		"InlinePolicies": null, "InlinePoliciesError": "AccessDenied: not authorized"}`, raw)
+}
+
+func TestIAMDefaultPolicyVersionMissing(t *testing.T) {
+	client := iam.NewFromConfig(iamStub{"GetPolicy|arn:a": "<Policy></Policy>"}.config(t))
+	_, err := iamDefaultPolicyVersion(context.Background(), client, "arn:a")
+	assert.ErrorContains(t, err, "no default version")
+}
+
+func TestGetIamRoles(t *testing.T) {
+	got, err := GetIamRoles(iamStub{
+		"ListRoles":    `<Roles><member><RoleName>app</RoleName><RoleId>AROA1</RoleId><Arn>arn:app</Arn><CreateDate>2024-05-06T07:08:09Z</CreateDate></member></Roles>` + iamMore,
+		"ListRoles|m2": `<Roles><member><RoleName>ops</RoleName></member></Roles>` + iamLast,
+	}.config(t))
+	require.NoError(t, err)
+	assert.Equal(t, []IamRoleResp{
+		{RoleId: "AROA1", RoleName: "app", ARN: "arn:app", CreationTime: "Mon May  6 07:08:09 2024"},
+		{RoleName: "ops"},
+	}, got)
+
+	_, err = GetIamRoles(iamStub{"ListRoles": "!AccessDenied"}.config(t))
+	assert.ErrorContains(t, err, "AccessDenied")
 }

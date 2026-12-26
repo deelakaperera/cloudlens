@@ -82,6 +82,132 @@ func GetIAMGroupDescription(cfg awsV2.Config, name string) (string, error) {
 	return marshalIAM(d)
 }
 
+// iamRole is a role as get-role returns it, with its trust policy decoded.
+type iamRole struct {
+	types.Role
+	// AssumeRolePolicyDocument replaces the URL-encoded string of types.Role.
+	AssumeRolePolicyDocument json.RawMessage
+}
+
+// iamRoleDescription is the describe document of a role's metadata.
+type iamRoleDescription struct {
+	Role iamRole
+}
+
+// GetIAMRoleDescription returns the JSON describe document of the role name:
+// its metadata and trust policy.
+func GetIAMRoleDescription(cfg awsV2.Config, name string) (string, error) {
+	out, err := iam.NewFromConfig(cfg).GetRole(context.Background(), &iam.GetRoleInput{RoleName: &name})
+	if err == nil && out.Role == nil {
+		err = fmt.Errorf("IAM role %s not found", name)
+	}
+	if err != nil {
+		log.Info().Msg(fmt.Sprintf("Error describing IAM role %s: %v", name, err))
+		return "", err
+	}
+	return marshalIAM(iamRoleDescription{Role: iamRole{
+		Role:                     *out.Role,
+		AssumeRolePolicyDocument: iamPolicyDocument(out.Role.AssumeRolePolicyDocument),
+	}})
+}
+
+// iamManagedPolicy is an attached managed policy in an IAM describe document,
+// with the document of its default version.
+type iamManagedPolicy struct {
+	PolicyName       string
+	PolicyArn        string
+	DefaultVersionId string
+	// PolicyDocument is the decoded document (iamPolicyDocument); null when
+	// it could not be read.
+	PolicyDocument json.RawMessage
+	// PolicyDocumentError tells why PolicyDocument is null.
+	PolicyDocumentError string `json:",omitempty"`
+}
+
+// iamRolePermissions is the describe document of what a role allows. As in
+// iamGroupDescription, a list that could not be read is null.
+type iamRolePermissions struct {
+	RoleName              string
+	AttachedPolicies      []iamManagedPolicy
+	AttachedPoliciesError string `json:",omitempty"`
+	InlinePolicies        []iamInlinePolicy
+	InlinePoliciesError   string `json:",omitempty"`
+}
+
+// GetIAMRolePermissions returns the JSON describe document of what the role
+// name allows: its attached managed policies, with the document of their
+// default version, and its inline policies. A failed call is reported in the
+// document.
+func GetIAMRolePermissions(cfg awsV2.Config, name string) (string, error) {
+	client := iam.NewFromConfig(cfg)
+	ctx := context.Background()
+
+	d := iamRolePermissions{RoleName: name}
+	attached, err := iamPages(ctx,
+		iam.NewListAttachedRolePoliciesPaginator(client, &iam.ListAttachedRolePoliciesInput{RoleName: &name}),
+		func(o *iam.ListAttachedRolePoliciesOutput) []types.AttachedPolicy { return o.AttachedPolicies })
+	d.AttachedPoliciesError = iamErrorText(err)
+	if err == nil {
+		d.AttachedPolicies = iamManagedPolicies(ctx, client, attached)
+	}
+
+	names, err := iamPages(ctx,
+		iam.NewListRolePoliciesPaginator(client, &iam.ListRolePoliciesInput{RoleName: &name}),
+		func(o *iam.ListRolePoliciesOutput) []string { return o.PolicyNames })
+	d.InlinePoliciesError = iamErrorText(err)
+	if err == nil {
+		d.InlinePolicies = iamInlinePolicies(names, func(policy string) (*string, error) {
+			out, err := client.GetRolePolicy(ctx, &iam.GetRolePolicyInput{RoleName: &name, PolicyName: &policy})
+			if err != nil {
+				return nil, err
+			}
+			return out.PolicyDocument, nil
+		})
+	}
+	return marshalIAM(d)
+}
+
+// iamManagedPolicies reads the default version of each attached policy, a
+// bounded number at a time. A failure is reported in that policy's
+// PolicyDocumentError. The order is kept.
+func iamManagedPolicies(ctx context.Context, client *iam.Client, attached []types.AttachedPolicy) []iamManagedPolicy {
+	out := make([]iamManagedPolicy, len(attached))
+	_ = eksParallel(len(attached), func(i int) error {
+		out[i].PolicyName = awsV2.ToString(attached[i].PolicyName)
+		out[i].PolicyArn = awsV2.ToString(attached[i].PolicyArn)
+		v, err := iamDefaultPolicyVersion(ctx, client, out[i].PolicyArn)
+		if err != nil {
+			out[i].PolicyDocumentError = iamErrorText(err)
+			return nil
+		}
+		out[i].DefaultVersionId = awsV2.ToString(v.VersionId)
+		out[i].PolicyDocument = iamPolicyDocument(v.Document)
+		return nil
+	})
+	return out
+}
+
+// iamDefaultPolicyVersion reads the default version of the managed policy
+// arn. Its Document is as the API returns it: decode it with
+// iamPolicyDocument. The result is not nil when the error is nil.
+func iamDefaultPolicyVersion(ctx context.Context, client *iam.Client, arn string) (*types.PolicyVersion, error) {
+	p, err := client.GetPolicy(ctx, &iam.GetPolicyInput{PolicyArn: &arn})
+	if err != nil {
+		return nil, err
+	}
+	if p.Policy == nil || p.Policy.DefaultVersionId == nil {
+		return nil, fmt.Errorf("IAM policy %s has no default version", arn)
+	}
+	v, err := client.GetPolicyVersion(ctx, &iam.GetPolicyVersionInput{PolicyArn: &arn, VersionId: p.Policy.DefaultVersionId})
+	if err != nil {
+		return nil, err
+	}
+	if v.PolicyVersion == nil {
+		return nil, fmt.Errorf("IAM policy %s has no version %s", arn, *p.Policy.DefaultVersionId)
+	}
+	return v.PolicyVersion, nil
+}
+
 // iamPager is implemented by the paginators of the IAM client, whose pages
 // are of type O.
 type iamPager[O any] interface {

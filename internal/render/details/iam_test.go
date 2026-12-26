@@ -3,6 +3,7 @@ package details
 import (
 	"testing"
 
+	"github.com/one2nc/cloudlens/internal"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -109,4 +110,87 @@ func TestWritePolicyDocument(t *testing.T) {
 
 func TestRenderIAMGroupOtherShape(t *testing.T) {
 	assert.Equal(t, "a   b\n", Render("iam:g", `{"a": "b"}`))
+}
+
+func TestRenderIAMRole(t *testing.T) {
+	out := Render("iam:r", `{"Role": {"Arn": "arn:app", "AssumeRolePolicyDocument": {"Statement": [
+	    {"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]},
+	  "CreateDate": "2024-05-06T07:08:09Z", "Description": "The app", "MaxSessionDuration": 7200, "Path": "/svc/",
+	  "PermissionsBoundary": {"PermissionsBoundaryArn": "arn:b", "PermissionsBoundaryType": "Policy"},
+	  "RoleId": "AROA1", "RoleLastUsed": {"LastUsedDate": "2024-06-07T08:09:10Z", "Region": "eu-west-1"},
+	  "RoleName": "app", "Tags": [{"Key": "team", "Value": "x"}]}}`)
+	assert.Equal(t, `ROLE
+────
+Name                   app
+ID                     AROA1
+ARN                    arn:app
+Path                   /svc/
+Description            The app
+Created                2024-05-06T07:08:09Z
+Max session            7200 seconds
+Last used              2024-06-07T08:09:10Z (eu-west-1)
+Permissions boundary   arn:b
+
+TRUST POLICY
+────────────
+Statement 1: Allow
+  Principal   Service: ec2.amazonaws.com
+  Action      sts:AssumeRole
+
+TAGS (1)
+────────
+┌──────┬───────┐
+│ Key  │ Value │
+├──────┼───────┤
+│ team │ x     │
+└──────┴───────┘
+`, out)
+
+	out = Render("iam:r", `{"Role": {"RoleName": "app", "RoleLastUsed": null, "PermissionsBoundary": null, "Tags": null}}`)
+	assert.Contains(t, out, "Last used              (no use recorded)\nPermissions boundary   (none)\n")
+	assert.Contains(t, out, "TAGS (0)\n────────\n(none)\n")
+}
+
+func TestRenderIAMRolePermissions(t *testing.T) {
+	out := Render(internal.RolePermissions, `{"RoleName": "app",
+	  "AttachedPolicies": [
+	    {"PolicyName": "one", "PolicyArn": "arn:one", "DefaultVersionId": "v3", "PolicyDocument": {"Version": "2012-10-17",
+	      "Statement": {"Effect": "Allow", "Action": "s3:Get*", "Resource": "*"}}},
+	    {"PolicyName": "two", "PolicyArn": "arn:two", "DefaultVersionId": "", "PolicyDocument": null, "PolicyDocumentError": "AccessDenied: no"}],
+	  "InlinePolicies": [{"PolicyName": "logs", "PolicyDocument": {"Statement": [{"Effect": "Deny", "Action": "logs:*", "Resource": "*"}]}}]}`)
+	assert.Equal(t, `ROLE PERMISSIONS
+────────────────
+Role   app
+
+ATTACHED MANAGED POLICIES (2)
+─────────────────────────────
+  one
+  ───
+  ARN               arn:one
+  Default version   v3
+
+  Version   2012-10-17
+
+  Statement 1: Allow
+    Action     s3:Get*
+    Resource   *
+
+  two
+  ───
+  ARN   arn:two
+
+  (document could not be read: AccessDenied: no)
+
+INLINE POLICIES (1)
+───────────────────
+  logs
+  ────
+  Statement 1: Deny
+    Action     logs:*
+    Resource   *
+`, out)
+
+	out = Render(internal.RolePermissions, `{"RoleName": "app", "AttachedPolicies": null, "AttachedPoliciesError": "AccessDenied: a", "InlinePolicies": []}`)
+	assert.Contains(t, out, "ATTACHED MANAGED POLICIES\n─────────────────────────\n(could not be read: AccessDenied: a)\n")
+	assert.Contains(t, out, "INLINE POLICIES (0)\n───────────────────\n(none)\n")
 }

@@ -49,7 +49,7 @@ cloudlens
 | [Security Group](./#security-group) | Security Groups and their associated metadata                         | `sg`    |
 | [IAM users](./#iam-users)           | view all IAM users and their associated metadata                      | `iam:u` |
 | [IAM Groups](./#iam-group)          | view all IAM users groups, their users and policies                   | `iam:g` |
-| [IAM Roles](./#iam-roles)           | view all IAM Roles                                                    | `iam:r` |
+| [IAM Roles](./#iam-roles)           | view all IAM Roles, what they allow and their details                 | `iam:r` |
 | [EBS](./#ebs)                       | View all available EBS volumes                                        | `ebs`   |
 | [SQS](./#sqs)                       | view a list of all SQS queues                                         | `sqs`   |
 | [Lambda](./#lambda)                 | view a list of all Lambda functions                                   | `lamda` |
@@ -176,7 +176,7 @@ To view <mark style="color:purple;">IAM groups</mark>, enter `iam:g` in the comm
 
 ### IAM Roles
 
-To view <mark style="color:purple;">IAM roles</mark>, enter `iam:r` in the command prompt and press Enter to display a list of user roles. To view the policy of a specific role, select the role and press `Shift+P`. To return to the previous page, press the Escape key. To download a CSV file, use the `z` command
+To view <mark style="color:purple;">IAM roles</mark>, enter `iam:r` in the command prompt and press Enter to display a list of user roles. Select a role and press Enter to see what it allows: the statements of its attached managed policies (default version) and of its inline policies. Press `d`, in the list or on that page, to see its details: ID, ARN, path, description, creation date, maximum session duration, last use, permissions boundary, trust policy and tags. On both pages `j` switches to the raw JSON and back. `Shift+P` lists only the attached policies. To return to the previous page, press the Escape key. To download a CSV file, use the `z` command
 
 <figure><img src=".gitbook/assets/image (8).png" alt="IAM Role Page"><figcaption><p>IAM Role Page</p></figcaption></figure>
 
