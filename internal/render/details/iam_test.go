@@ -194,3 +194,84 @@ INLINE POLICIES (1)
 	assert.Contains(t, out, "ATTACHED MANAGED POLICIES\n─────────────────────────\n(could not be read: AccessDenied: a)\n")
 	assert.Contains(t, out, "INLINE POLICIES (0)\n───────────────────\n(none)\n")
 }
+
+func TestRenderIAMRolePermissionsBoundary(t *testing.T) {
+	out := Render(internal.RolePermissions, `{"RoleName": "app", "PermissionsBoundary": {"PermissionsBoundaryArn": "arn:b"}, "AttachedPolicies": [], "InlinePolicies": []}`)
+	assert.Contains(t, out, "Role   app\n\nPermissions boundary: arn:b\nIt can limit what is listed below.\n\nATTACHED")
+	out = Render(internal.RolePermissions, `{"RoleName": "app", "PermissionsBoundaryError": "AccessDenied: a", "AttachedPolicies": [], "InlinePolicies": []}`)
+	assert.Contains(t, out, "The permissions boundary could not be read: AccessDenied: a\n")
+	out = Render(internal.RolePermissions, `{"RoleName": "app", "AttachedPolicies": [], "InlinePolicies": []}`)
+	assert.NotContains(t, out, "boundary")
+}
+
+func TestRenderIAMPolicy(t *testing.T) {
+	out := Render("iam:p", `{"Type": "Customer", "Policy": {"PolicyName": "read", "PolicyId": "ANPA1", "Arn": "arn:read", "Path": "/eng/",
+	  "DefaultVersionId": "v2", "AttachmentCount": 2, "PermissionsBoundaryUsageCount": 1, "Description": "Reads",
+	  "CreateDate": "2024-05-06T07:08:09Z", "UpdateDate": "2024-06-07T08:09:10Z", "Tags": [{"Key": "team", "Value": "x"}]},
+	  "AttachedTo": {"PolicyUsers": [], "PolicyGroups": [{"GroupName": "devs", "GroupId": "AGPA1"}], "PolicyRoles": [{"RoleName": "app", "RoleId": "AROA1"}]},
+	  "BoundaryOf": {"PolicyUsers": [{"UserName": "bob", "UserId": "AIDA1"}], "PolicyGroups": [], "PolicyRoles": []}}`)
+	assert.Equal(t, `POLICY
+──────
+Name              read
+Type              Customer
+ARN               arn:read
+ID                ANPA1
+Path              /eng/
+Description       Reads
+Default version   v2
+Attachments       2
+Boundary uses     1
+Created           2024-05-06T07:08:09Z
+Updated           2024-06-07T08:09:10Z
+
+ATTACHED TO (2)
+───────────────
+┌───────┬──────┬───────┐
+│ Type  │ Name │ ID    │
+├───────┼──────┼───────┤
+│ Group │ devs │ AGPA1 │
+│ Role  │ app  │ AROA1 │
+└───────┴──────┴───────┘
+
+PERMISSIONS BOUNDARY OF (1)
+───────────────────────────
+┌──────┬──────┬───────┐
+│ Type │ Name │ ID    │
+├──────┼──────┼───────┤
+│ User │ bob  │ AIDA1 │
+└──────┴──────┴───────┘
+
+TAGS (1)
+────────
+┌──────┬───────┐
+│ Key  │ Value │
+├──────┼───────┤
+│ team │ x     │
+└──────┴───────┘
+`, out)
+
+	out = Render("iam:p", `{"Type": "AWS", "Policy": {"Arn": "arn:read"}, "AttachedTo": null, "AttachedToError": "AccessDenied: a", "BoundaryOfError": "AccessDenied: b"}`)
+	assert.Contains(t, out, "ATTACHED TO\n───────────\n(could not be read: AccessDenied: a)\n")
+	assert.Contains(t, out, "PERMISSIONS BOUNDARY OF\n───────────────────────\n(could not be read: AccessDenied: b)\n")
+	assert.Contains(t, out, "Boundary uses   (not reported)\n")
+
+	out = Render("iam:p", `{"Type": "Inline", "PolicyName": "logs", "OwnerType": "role", "Owner": "app"}`)
+	assert.Contains(t, out, "Name    logs\nType    Inline\nOwner   role/app\n")
+}
+
+func TestRenderIAMPolicyDocument(t *testing.T) {
+	out := Render(internal.PolicyDocument, `{"PolicyName": "read", "PolicyArn": "arn:read", "DefaultVersionId": "v2",
+	  "PolicyDocument": {"Statement": {"Effect": "Allow", "Action": "s3:Get*", "Resource": "*"}}}`)
+	assert.Equal(t, `POLICY DOCUMENT
+───────────────
+Policy            read
+ARN               arn:read
+Default version   v2
+
+Statement 1: Allow
+  Action     s3:Get*
+  Resource   *
+`, out)
+	out = Render(internal.PolicyDocument, `{"OwnerType": "user", "Owner": "bob", "PolicyName": "logs", "PolicyDocument": null, "PolicyDocumentError": "AccessDenied: a"}`)
+	assert.Contains(t, out, "Policy   logs\nOwner    user/bob\n\n(document could not be read: AccessDenied: a)\n")
+}

@@ -2,6 +2,7 @@ package view
 
 import (
 	"github.com/gdamore/tcell/v2"
+	"github.com/one2nc/cloudlens/internal"
 	"github.com/one2nc/cloudlens/internal/ui"
 )
 
@@ -28,4 +29,37 @@ func (ip *IamPolicy) bindKeys(aa ui.KeyActions) {
 		ui.KeyShiftT:    ui.NewKeyAction("Sort Created", ip.GetTable().SortColCmd("Created", true), true),
 		tcell.KeyEscape: ui.NewKeyAction("Back", ip.App().PrevCmd, false),
 	})
+	bindPolicyKeys(ip, aa)
+}
+
+// bindPolicyKeys adds the keys of a list of IAM policies whose row IDs are
+// aws.IAMPolicyKeys: Enter shows the policy document and d the metadata of the
+// selected policy.
+func bindPolicyKeys(v ResourceViewer, aa ui.KeyActions) {
+	aa.Add(ui.KeyActions{
+		tcell.KeyEnter: ui.NewKeyAction("View Document", func(evt *tcell.EventKey) *tcell.EventKey {
+			if id := selectedPolicy(v.GetTable()); id != "" {
+				describeWithDetails(v.App(), internal.PolicyDocument, internal.LowercaseIamPolicy, id)
+				v.App().Flash().Info("Document of IAM policy: " + id)
+			}
+			return nil
+		}, true),
+		ui.KeyD: ui.NewKeyAction("Details", func(evt *tcell.EventKey) *tcell.EventKey {
+			if id := selectedPolicy(v.GetTable()); id != "" {
+				describeResource(v.App(), v.GetTable().GetModel(), internal.LowercaseIamPolicy, id)
+				v.App().Flash().Info("IAM policy: " + id)
+			}
+			return nil
+		}, true),
+	})
+}
+
+// selectedPolicy returns the row ID of the selected policy, "" when there is
+// none.
+func selectedPolicy(t *Table) string {
+	id, ok := t.GetRowID(t.GetSelectedRowIndex())
+	if !ok || t.GetSelectedItem() == "" {
+		return ""
+	}
+	return id
 }

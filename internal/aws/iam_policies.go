@@ -179,18 +179,169 @@ func iamManagedPolicyRow(arn string, created *time.Time, attached, boundaries *i
 	}
 	r := IAMPolicyResp{
 		Key:        IAMPolicyKey{ARN: arn},
-		PolicyName: arn[strings.LastIndex(arn, "/")+1:],
-		Type:       IAMPolicyCustomer,
+		PolicyName: iamManagedPolicyName(arn),
+		Type:       iamManagedPolicyType(arn),
 		Attached:   int(max(awsV2.ToInt32(attached), use.attached)),
 		Boundaries: int(max(awsV2.ToInt32(boundaries), use.boundary)),
-	}
-	// arn:<partition>:iam::<account ID, or "aws">:policy/<path><name>
-	if p := strings.Split(arn, ":"); len(p) > 4 && p[4] == "aws" {
-		r.Type = IAMPolicyAWS
 	}
 	if created != nil {
 		// UTC, as in the other IAM lists.
 		r.CreationTime = created.UTC().Format(time.ANSIC)
 	}
 	return r
+}
+
+// iamManagedPolicyName returns the name in the ARN of a managed policy:
+// arn:<partition>:iam::<account ID, or "aws">:policy/<path><name>
+func iamManagedPolicyName(arn string) string {
+	return arn[strings.LastIndex(arn, "/")+1:]
+}
+
+// iamManagedPolicyType returns IAMPolicyAWS or IAMPolicyCustomer.
+func iamManagedPolicyType(arn string) string {
+	if p := strings.Split(arn, ":"); len(p) > 4 && p[4] == "aws" {
+		return IAMPolicyAWS
+	}
+	return IAMPolicyCustomer
+}
+
+// iamPolicyEntities are the principals that use a managed policy.
+type iamPolicyEntities struct {
+	PolicyUsers  []types.PolicyUser
+	PolicyGroups []types.PolicyGroup
+	PolicyRoles  []types.PolicyRole
+}
+
+// iamManagedPolicyDescription is the describe document of a managed policy's
+// metadata.
+type iamManagedPolicyDescription struct {
+	Type   string // IAMPolicyCustomer or IAMPolicyAWS.
+	Policy *types.Policy
+	// AttachedTo is null when it could not be read; AttachedToError tells why.
+	AttachedTo      *iamPolicyEntities
+	AttachedToError string `json:",omitempty"`
+	// BoundaryOf are the principals whose permissions boundary the policy is.
+	// It is read, and present, only when Policy counts any.
+	BoundaryOf      *iamPolicyEntities `json:",omitempty"`
+	BoundaryOfError string             `json:",omitempty"`
+}
+
+// iamInlinePolicyDescription is the describe document of an inline policy's
+// metadata. IAM keeps nothing about it but its owner, name and document.
+type iamInlinePolicyDescription struct {
+	Type       string // IAMPolicyInline.
+	PolicyName string
+	OwnerType  string
+	Owner      string
+}
+
+// GetIAMPolicyDescription returns the JSON describe document of the metadata
+// of the policy id, an IAMPolicyKey: of a managed policy also who uses it, of
+// an inline one its owner. Failing to read the policy fails the call; failing
+// to read who uses it is reported in the document.
+func GetIAMPolicyDescription(cfg awsV2.Config, id string) (string, error) {
+	key, err := ParseIAMPolicyKey(id)
+	if err != nil {
+		return "", err
+	}
+	if key.Inline() {
+		return marshalIAM(iamInlinePolicyDescription{
+			Type: IAMPolicyInline, PolicyName: key.Name, OwnerType: key.OwnerType, Owner: key.Owner,
+		})
+	}
+
+	client := iam.NewFromConfig(cfg)
+	ctx := context.Background()
+	out, err := client.GetPolicy(ctx, &iam.GetPolicyInput{PolicyArn: &key.ARN})
+	if err == nil && out.Policy == nil {
+		err = fmt.Errorf("IAM policy %s not found", key.ARN)
+	}
+	if err != nil {
+		log.Info().Msg(fmt.Sprintf("Error describing IAM policy %s: %v", key.ARN, err))
+		return "", err
+	}
+
+	d := iamManagedPolicyDescription{Type: iamManagedPolicyType(key.ARN), Policy: out.Policy}
+	d.AttachedTo, err = iamEntitiesForPolicy(ctx, client, key.ARN, types.PolicyUsageTypePermissionsPolicy)
+	d.AttachedToError = iamErrorText(err)
+	// Only when there are any: moto, and so LocalStack, ignores the usage
+	// filter and would return the principals of AttachedTo again.
+	if awsV2.ToInt32(out.Policy.PermissionsBoundaryUsageCount) > 0 {
+		d.BoundaryOf, err = iamEntitiesForPolicy(ctx, client, key.ARN, types.PolicyUsageTypePermissionsBoundary)
+		d.BoundaryOfError = iamErrorText(err)
+	}
+	return marshalIAM(d)
+}
+
+// iamEntitiesForPolicy lists the principals that use the managed policy arn
+// in the way of usage. It returns nil when a page fails.
+func iamEntitiesForPolicy(ctx context.Context, client *iam.Client, arn string, usage types.PolicyUsageType) (*iamPolicyEntities, error) {
+	type output = iam.ListEntitiesForPolicyOutput
+	pages, err := iamPages(ctx,
+		iam.NewListEntitiesForPolicyPaginator(client, &iam.ListEntitiesForPolicyInput{PolicyArn: &arn, PolicyUsageFilter: usage}),
+		func(o *output) []*output { return []*output{o} })
+	if err != nil {
+		return nil, err
+	}
+	// Not nil, so an empty list marshals as [].
+	e := iamPolicyEntities{PolicyUsers: []types.PolicyUser{}, PolicyGroups: []types.PolicyGroup{}, PolicyRoles: []types.PolicyRole{}}
+	for _, o := range pages {
+		e.PolicyUsers = append(e.PolicyUsers, o.PolicyUsers...)
+		e.PolicyGroups = append(e.PolicyGroups, o.PolicyGroups...)
+		e.PolicyRoles = append(e.PolicyRoles, o.PolicyRoles...)
+	}
+	return &e, nil
+}
+
+// iamOwnedPolicy is an inline policy with its owner.
+type iamOwnedPolicy struct {
+	OwnerType string
+	Owner     string
+	iamInlinePolicy
+}
+
+// GetIAMPolicyDocument returns the JSON describe document of what the policy
+// id, an IAMPolicyKey, says: its policy document, that of the default version
+// for a managed policy. A document that could not be read is reported in it.
+func GetIAMPolicyDocument(cfg awsV2.Config, id string) (string, error) {
+	key, err := ParseIAMPolicyKey(id)
+	if err != nil {
+		return "", err
+	}
+	client := iam.NewFromConfig(cfg)
+	ctx := context.Background()
+	if !key.Inline() {
+		name := iamManagedPolicyName(key.ARN)
+		return marshalIAM(iamManagedPolicies(ctx, client, []types.AttachedPolicy{{PolicyName: &name, PolicyArn: &key.ARN}})[0])
+	}
+	policies := iamInlinePolicies([]string{key.Name}, func(string) (*string, error) {
+		return iamInlinePolicyDocument(ctx, client, key)
+	})
+	return marshalIAM(iamOwnedPolicy{OwnerType: key.OwnerType, Owner: key.Owner, iamInlinePolicy: policies[0]})
+}
+
+// iamInlinePolicyDocument reads the document of the inline policy key, as the
+// API returns it.
+func iamInlinePolicyDocument(ctx context.Context, client *iam.Client, key IAMPolicyKey) (*string, error) {
+	switch key.OwnerType {
+	case IAMOwnerUser:
+		out, err := client.GetUserPolicy(ctx, &iam.GetUserPolicyInput{UserName: &key.Owner, PolicyName: &key.Name})
+		if err != nil {
+			return nil, err
+		}
+		return out.PolicyDocument, nil
+	case IAMOwnerGroup:
+		out, err := client.GetGroupPolicy(ctx, &iam.GetGroupPolicyInput{GroupName: &key.Owner, PolicyName: &key.Name})
+		if err != nil {
+			return nil, err
+		}
+		return out.PolicyDocument, nil
+	case IAMOwnerRole:
+		out, err := client.GetRolePolicy(ctx, &iam.GetRolePolicyInput{RoleName: &key.Owner, PolicyName: &key.Name})
+		if err != nil {
+			return nil, err
+		}
+		return out.PolicyDocument, nil
+	}
+	return nil, fmt.Errorf("unknown owner type %q of an inline policy", key.OwnerType)
 }

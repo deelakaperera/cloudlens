@@ -85,46 +85,37 @@ func GetGroupUsers(cfg awsV2.Config, grpName string) []IAMUSerResp {
 	return users
 }
 
-func GetPoliciesOfGrp(cfg awsV2.Config, grpName string) []IAMUSerGroupPolicyResponse {
-	imaSrv := iam.NewFromConfig(cfg)
-	result, err := imaSrv.ListAttachedGroupPolicies(context.Background(), &iam.ListAttachedGroupPoliciesInput{
-		GroupName: &grpName,
-	})
+// GetPoliciesOfGrp lists the managed policies attached to the group grpName.
+func GetPoliciesOfGrp(cfg awsV2.Config, grpName string) ([]IAMUSerGroupPolicyResponse, error) {
+	attached, err := iamPages(context.Background(),
+		iam.NewListAttachedGroupPoliciesPaginator(iam.NewFromConfig(cfg), &iam.ListAttachedGroupPoliciesInput{GroupName: &grpName}),
+		func(o *iam.ListAttachedGroupPoliciesOutput) []types.AttachedPolicy { return o.AttachedPolicies })
 	if err != nil {
-		log.Info().Msg(fmt.Sprintf("Error in fetching Iam policies of the Group: %s,  err: %v", grpName, err))
-		return nil
+		log.Info().Msg(fmt.Sprintf("Error in fetching Iam policies of the group %s, err: %v", grpName, err))
+		return nil, err
 	}
-	var grpPolicies []IAMUSerGroupPolicyResponse
-	for _, up := range result.AttachedPolicies {
-		grpPolicy := &IAMUSerGroupPolicyResponse{
-			PolicyArn:  *up.PolicyArn,
-			PolicyName: *up.PolicyName,
-		}
-		grpPolicies = append(grpPolicies, *grpPolicy)
+	policies := make([]IAMUSerGroupPolicyResponse, len(attached))
+	for i, p := range attached {
+		policies[i] = IAMUSerGroupPolicyResponse{PolicyArn: awsV2.ToString(p.PolicyArn), PolicyName: awsV2.ToString(p.PolicyName)}
 	}
-	return grpPolicies
+	return policies, nil
 }
 
-// If a user belong to a Group then we can't see the user's attached policy here,
-// their policies are governed on the top of the group
-func GetPoliciesOfUser(cfg awsV2.Config, usrName string) []IAMUSerPolicyResponse {
-	imaSrv := iam.NewFromConfig(cfg)
-	result, err := imaSrv.ListAttachedUserPolicies(context.Background(), &iam.ListAttachedUserPoliciesInput{
-		UserName: &usrName,
-	})
+// GetPoliciesOfUser lists the managed policies attached to the user usrName. Those
+// it gets from its groups are not among them.
+func GetPoliciesOfUser(cfg awsV2.Config, usrName string) ([]IAMUSerPolicyResponse, error) {
+	attached, err := iamPages(context.Background(),
+		iam.NewListAttachedUserPoliciesPaginator(iam.NewFromConfig(cfg), &iam.ListAttachedUserPoliciesInput{UserName: &usrName}),
+		func(o *iam.ListAttachedUserPoliciesOutput) []types.AttachedPolicy { return o.AttachedPolicies })
 	if err != nil {
-		log.Info().Msg(fmt.Sprintf("Error in fetching Iam policies of the User: %s,  err: %v", usrName, err))
-		return nil
+		log.Info().Msg(fmt.Sprintf("Error in fetching Iam policies of the user %s, err: %v", usrName, err))
+		return nil, err
 	}
-	var usersPolicy []IAMUSerPolicyResponse
-	for _, up := range result.AttachedPolicies {
-		userPolicy := &IAMUSerPolicyResponse{
-			PolicyArn:  *up.PolicyArn,
-			PolicyName: *up.PolicyName,
-		}
-		usersPolicy = append(usersPolicy, *userPolicy)
+	policies := make([]IAMUSerPolicyResponse, len(attached))
+	for i, p := range attached {
+		policies[i] = IAMUSerPolicyResponse{PolicyArn: awsV2.ToString(p.PolicyArn), PolicyName: awsV2.ToString(p.PolicyName)}
 	}
-	return usersPolicy
+	return policies, nil
 }
 
 // GetIamRoles lists the IAM roles of the account.
@@ -152,22 +143,18 @@ func GetIamRoles(cfg awsV2.Config) ([]IamRoleResp, error) {
 	return roles, nil
 }
 
-func GetPoliciesOfRoles(cfg awsV2.Config, roleName string) []IamRolePolicyResponse {
-	imaSrv := iam.NewFromConfig(cfg)
-	result, err := imaSrv.ListAttachedRolePolicies(context.Background(), &iam.ListAttachedRolePoliciesInput{
-		RoleName: &roleName,
-	})
+// GetPoliciesOfRoles lists the managed policies attached to the role roleName.
+func GetPoliciesOfRoles(cfg awsV2.Config, roleName string) ([]IamRolePolicyResponse, error) {
+	attached, err := iamPages(context.Background(),
+		iam.NewListAttachedRolePoliciesPaginator(iam.NewFromConfig(cfg), &iam.ListAttachedRolePoliciesInput{RoleName: &roleName}),
+		func(o *iam.ListAttachedRolePoliciesOutput) []types.AttachedPolicy { return o.AttachedPolicies })
 	if err != nil {
-		log.Info().Msg(fmt.Sprintf("Error in fetching Iam policies of the User: %v  err: %v", roleName, err))
-		return nil
+		log.Info().Msg(fmt.Sprintf("Error in fetching Iam policies of the role %s, err: %v", roleName, err))
+		return nil, err
 	}
-	var Policies []IamRolePolicyResponse
-	for _, up := range result.AttachedPolicies {
-		userPolicy := &IamRolePolicyResponse{
-			PolicyArn:  *up.PolicyArn,
-			PolicyName: *up.PolicyName,
-		}
-		Policies = append(Policies, *userPolicy)
+	policies := make([]IamRolePolicyResponse, len(attached))
+	for i, p := range attached {
+		policies[i] = IamRolePolicyResponse{PolicyArn: awsV2.ToString(p.PolicyArn), PolicyName: awsV2.ToString(p.PolicyName)}
 	}
-	return Policies
+	return policies, nil
 }

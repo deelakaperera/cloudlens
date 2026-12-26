@@ -37,3 +37,21 @@ func (ip *IamPolicy) List(ctx context.Context) ([]Object, error) {
 func (ip *IamPolicy) Get(ctx context.Context, path string) (Object, error) {
 	return nil, nil
 }
+
+// Describe returns the describe document of the metadata of the policy id, an
+// aws.IAMPolicyKey.
+func (ip *IamPolicy) Describe(id string) (string, error) {
+	return describeIAM(ip.ctx, id, aws.GetIAMPolicyDescription)
+}
+
+// IamPolicyDocument describes what a policy says. It lists policies, as
+// IamPolicy.
+type IamPolicyDocument struct {
+	IamPolicy
+}
+
+// Describe returns the describe document of the policy document of the policy
+// id, an aws.IAMPolicyKey.
+func (ipd *IamPolicyDocument) Describe(id string) (string, error) {
+	return describeIAM(ipd.ctx, id, aws.GetIAMPolicyDocument)
+}

@@ -97,18 +97,27 @@ type iamRoleDescription struct {
 // GetIAMRoleDescription returns the JSON describe document of the role name:
 // its metadata and trust policy.
 func GetIAMRoleDescription(cfg awsV2.Config, name string) (string, error) {
-	out, err := iam.NewFromConfig(cfg).GetRole(context.Background(), &iam.GetRoleInput{RoleName: &name})
-	if err == nil && out.Role == nil {
-		err = fmt.Errorf("IAM role %s not found", name)
-	}
+	role, err := iamGetRole(context.Background(), iam.NewFromConfig(cfg), name)
 	if err != nil {
 		log.Info().Msg(fmt.Sprintf("Error describing IAM role %s: %v", name, err))
 		return "", err
 	}
 	return marshalIAM(iamRoleDescription{Role: iamRole{
-		Role:                     *out.Role,
-		AssumeRolePolicyDocument: iamPolicyDocument(out.Role.AssumeRolePolicyDocument),
+		Role:                     *role,
+		AssumeRolePolicyDocument: iamPolicyDocument(role.AssumeRolePolicyDocument),
 	}})
+}
+
+// iamGetRole reads the role name. The result is not nil when the error is nil.
+func iamGetRole(ctx context.Context, client *iam.Client, name string) (*types.Role, error) {
+	out, err := client.GetRole(ctx, &iam.GetRoleInput{RoleName: &name})
+	if err != nil {
+		return nil, err
+	}
+	if out.Role == nil {
+		return nil, fmt.Errorf("IAM role %s not found", name)
+	}
+	return out.Role, nil
 }
 
 // iamManagedPolicy is an attached managed policy in an IAM describe document,
@@ -127,22 +136,33 @@ type iamManagedPolicy struct {
 // iamRolePermissions is the describe document of what a role allows. As in
 // iamGroupDescription, a list that could not be read is null.
 type iamRolePermissions struct {
-	RoleName              string
-	AttachedPolicies      []iamManagedPolicy
-	AttachedPoliciesError string `json:",omitempty"`
-	InlinePolicies        []iamInlinePolicy
-	InlinePoliciesError   string `json:",omitempty"`
+	RoleName string
+	// PermissionsBoundary can limit what the policies allow. It is left out
+	// when the role has none, or when PermissionsBoundaryError tells why it
+	// could not be read.
+	PermissionsBoundary      *types.AttachedPermissionsBoundary `json:",omitempty"`
+	PermissionsBoundaryError string                             `json:",omitempty"`
+	AttachedPolicies         []iamManagedPolicy
+	AttachedPoliciesError    string `json:",omitempty"`
+	InlinePolicies           []iamInlinePolicy
+	InlinePoliciesError      string `json:",omitempty"`
 }
 
 // GetIAMRolePermissions returns the JSON describe document of what the role
 // name allows: its attached managed policies, with the document of their
-// default version, and its inline policies. A failed call is reported in the
-// document.
+// default version, its inline policies, and the permissions boundary that can
+// limit them. A failed call is reported in the document.
 func GetIAMRolePermissions(cfg awsV2.Config, name string) (string, error) {
 	client := iam.NewFromConfig(cfg)
 	ctx := context.Background()
 
 	d := iamRolePermissions{RoleName: name}
+	if role, err := iamGetRole(ctx, client, name); err != nil {
+		d.PermissionsBoundaryError = iamErrorText(err)
+	} else {
+		d.PermissionsBoundary = role.PermissionsBoundary
+	}
+
 	attached, err := iamPages(ctx,
 		iam.NewListAttachedRolePoliciesPaginator(client, &iam.ListAttachedRolePoliciesInput{RoleName: &name}),
 		func(o *iam.ListAttachedRolePoliciesOutput) []types.AttachedPolicy { return o.AttachedPolicies })

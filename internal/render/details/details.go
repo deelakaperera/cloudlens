@@ -31,6 +31,8 @@ var renderers = map[string]renderFunc{
 	internal.LowercaseIamGroup:     iamGroup,
 	internal.LowercaseIamRole:      iamRole,
 	internal.RolePermissions:       iamRolePermissions,
+	internal.LowercaseIamPolicy:    iamPolicy,
+	internal.PolicyDocument:        iamPolicyDocument,
 }
 
 // Render returns the details page of raw, the describe output of resource.

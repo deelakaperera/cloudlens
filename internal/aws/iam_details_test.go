@@ -17,9 +17,8 @@ import (
 )
 
 // iamStub answers the IAM query API. The key is "<Action>", followed by
-// "|<PolicyName>", "|<PolicyArn>", "|<VersionId>" and "|<Marker>" for those
-// the request has; the value is the
-// XML inside <ActionResult>, or "!<code>" for a 403 error with that code.
+// "|<PolicyName>", "|<PolicyArn>", "|<PolicyUsageFilter>", "|<VersionId>" and
+// "|<Marker>" for those the request has; the value is the XML inside <ActionResult>, or "!<code>" for a 403 error with that code.
 type iamStub map[string]string
 
 func (s iamStub) config(t *testing.T) aws.Config {
@@ -28,7 +27,7 @@ func (s iamStub) config(t *testing.T) aws.Config {
 		_ = r.ParseForm()
 		action := r.Form.Get("Action")
 		key := action
-		for _, p := range []string{"PolicyName", "PolicyArn", "VersionId", "Marker"} {
+		for _, p := range []string{"PolicyName", "PolicyArn", "PolicyUsageFilter", "VersionId", "Marker"} {
 			if v := r.Form.Get(p); v != "" {
 				key += "|" + v
 			}
@@ -219,6 +218,7 @@ func TestGetIAMRoleDescription(t *testing.T) {
 func TestGetIAMRolePermissions(t *testing.T) {
 	version := func(id string) string { return `<Policy><DefaultVersionId>` + id + `</DefaultVersionId></Policy>` }
 	raw, err := GetIAMRolePermissions(iamStub{
+		"GetRole":                     `<Role><RoleName>app</RoleName><PermissionsBoundary><PermissionsBoundaryArn>arn:b</PermissionsBoundaryArn></PermissionsBoundary></Role>`,
 		"ListAttachedRolePolicies":    iamAttached("one") + iamMore,
 		"ListAttachedRolePolicies|m2": iamAttached("two") + iamLast,
 		"GetPolicy|arn:one":           version("v3"),
@@ -231,7 +231,7 @@ func TestGetIAMRolePermissions(t *testing.T) {
 		"GetRolePolicy|secret":        "!AccessDenied",
 	}.config(t), "app")
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"RoleName": "app",
+	assert.JSONEq(t, `{"RoleName": "app", "PermissionsBoundary": {"PermissionsBoundaryArn": "arn:b", "PermissionsBoundaryType": ""},
 		"AttachedPolicies": [
 			{"PolicyName": "one", "PolicyArn": "arn:one", "DefaultVersionId": "v3", "PolicyDocument": {"a": "x+y"}},
 			{"PolicyName": "two", "PolicyArn": "arn:two", "DefaultVersionId": "", "PolicyDocument": null, "PolicyDocumentError": "AccessDenied: not authorized"}],
@@ -242,15 +242,17 @@ func TestGetIAMRolePermissions(t *testing.T) {
 
 // No policies and policies that may not be listed are told apart.
 func TestGetIAMRolePermissionsEmptyAndDenied(t *testing.T) {
-	raw, err := GetIAMRolePermissions(iamStub{"ListAttachedRolePolicies": "", "ListRolePolicies": ""}.config(t), "app")
+	raw, err := GetIAMRolePermissions(iamStub{
+		"GetRole": `<Role><RoleName>app</RoleName></Role>`, "ListAttachedRolePolicies": "", "ListRolePolicies": "",
+	}.config(t), "app")
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"RoleName": "app", "AttachedPolicies": [], "InlinePolicies": []}`, raw)
 
 	raw, err = GetIAMRolePermissions(iamStub{
-		"ListAttachedRolePolicies": "!AccessDenied", "ListRolePolicies": "!AccessDenied",
+		"GetRole": "!AccessDenied", "ListAttachedRolePolicies": "!AccessDenied", "ListRolePolicies": "!AccessDenied",
 	}.config(t), "app")
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"RoleName": "app",
+	assert.JSONEq(t, `{"RoleName": "app", "PermissionsBoundaryError": "AccessDenied: not authorized",
 		"AttachedPolicies": null, "AttachedPoliciesError": "AccessDenied: not authorized",
 		"InlinePolicies": null, "InlinePoliciesError": "AccessDenied: not authorized"}`, raw)
 }

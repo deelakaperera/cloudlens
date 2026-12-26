@@ -23,7 +23,8 @@ func (iugp IamUserGroupPloicy) Render(o interface{}, ns string, row *Row) error 
 		return fmt.Errorf("expected usrGroupPolicy, but got %T", o)
 	}
 
-	row.ID = ns
+	// The aws.IAMPolicyKey of a managed policy, which Enter and d describe.
+	row.ID = usrGroupPolicy.PolicyArn
 	row.Fields = Fields{
 		usrGroupPolicy.PolicyArn,
 		usrGroupPolicy.PolicyName,

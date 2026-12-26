@@ -22,4 +22,5 @@ func (up *iamUserPloicy) bindKeys(aa ui.KeyActions) {
 		ui.KeyShiftA:    ui.NewKeyAction("Policy-ARN", up.GetTable().SortColCmd("Policy-ARN", true), true),
 		ui.KeyShiftN:    ui.NewKeyAction("Policy-Name", up.GetTable().SortColCmd("Policy-Name", true), true),
 	})
+	bindPolicyKeys(up, aa)
 }

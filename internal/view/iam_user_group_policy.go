@@ -22,4 +22,5 @@ func (ugp *iamUserGroupPloicy) bindKeys(aa ui.KeyActions) {
 		ui.KeyShiftA:    ui.NewKeyAction("Policy-ARN", ugp.GetTable().SortColCmd("Policy-ARN", true), true),
 		ui.KeyShiftN:    ui.NewKeyAction("Policy-Name", ugp.GetTable().SortColCmd("Policy-Name", true), true),
 	})
+	bindPolicyKeys(ugp, aa)
 }

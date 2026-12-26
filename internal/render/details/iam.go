@@ -78,8 +78,99 @@ func iamRolePermissions(p *page, doc any) bool {
 	}
 	p.heading(0, "ROLE PERMISSIONS")
 	p.fields(0, []field{{"Role", name}})
+	if e := strAt(doc, "PermissionsBoundaryError"); e != "" {
+		p.gap()
+		p.line(0, "The permissions boundary could not be read: "+e)
+		p.line(0, "If the role has one, it can limit what is listed below.")
+	} else if arn := strAt(doc, "PermissionsBoundary", "PermissionsBoundaryArn"); arn != "" {
+		p.gap()
+		p.line(0, "Permissions boundary: "+arn)
+		p.line(0, "It can limit what is listed below.")
+	}
 	writeManagedPolicies(p, doc)
 	writeInlinePolicies(p, doc)
+	return true
+}
+
+// iamPolicy renders the describe document of an IAM policy's metadata
+// (internal/aws GetIAMPolicyDescription).
+func iamPolicy(p *page, doc any) bool {
+	if owner := strAt(doc, "Owner"); owner != "" {
+		p.heading(0, "POLICY")
+		p.fields(0, []field{
+			{"Name", strAt(doc, "PolicyName")},
+			{"Type", strAt(doc, "Type")},
+			{"Owner", strAt(doc, "OwnerType") + "/" + owner},
+		})
+		p.gap()
+		p.line(0, "An inline policy is part of its owner: it has no ARN, ID, versions, dates or tags.")
+		return true
+	}
+
+	m := at(doc, "Policy")
+	if strAt(m, "Arn") == "" {
+		return false
+	}
+	p.heading(0, "POLICY")
+	p.fields(0, []field{
+		{"Name", strAt(m, "PolicyName")},
+		{"Type", strAt(doc, "Type")},
+		{"ARN", strAt(m, "Arn")},
+		{"ID", strAt(m, "PolicyId")},
+		{"Path", strAt(m, "Path")},
+		{"Description", strAt(m, "Description")},
+		{"Default version", strAt(m, "DefaultVersionId")},
+		{"Attachments", strAt(m, "AttachmentCount")},
+		{"Boundary uses", firstNonEmpty(strAt(m, "PermissionsBoundaryUsageCount"), "(not reported)")},
+		{"Created", strAt(m, "CreateDate")},
+		{"Updated", strAt(m, "UpdateDate")},
+	})
+	writePolicyEntities(p, "ATTACHED TO", at(doc, "AttachedTo"), strAt(doc, "AttachedToError"))
+	if e := strAt(doc, "BoundaryOfError"); e != "" || at(doc, "BoundaryOf") != nil {
+		writePolicyEntities(p, "PERMISSIONS BOUNDARY OF", at(doc, "BoundaryOf"), e)
+	}
+	writeTags(p, at(m, "Tags"))
+	return true
+}
+
+// writePolicyEntities writes the table of the users, groups and roles that
+// use a policy, or errText when they could not be read.
+func writePolicyEntities(p *page, title string, entities any, errText string) {
+	if errText != "" {
+		p.heading(0, title)
+		p.line(0, "(could not be read: "+errText+")")
+		return
+	}
+	var rows [][]string
+	for _, typ := range []string{"User", "Group", "Role"} {
+		for _, e := range arr(at(entities, "Policy"+typ+"s")) {
+			rows = append(rows, []string{typ, strAt(e, typ+"Name"), strAt(e, typ+"Id")})
+		}
+	}
+	p.heading(0, fmt.Sprintf("%s (%d)", title, len(rows)))
+	p.table(0, []string{"Type", "Name", "ID"}, rows)
+}
+
+// iamPolicyDocument renders the describe document of what an IAM policy says
+// (internal/aws GetIAMPolicyDocument).
+func iamPolicyDocument(p *page, doc any) bool {
+	name := strAt(doc, "PolicyName")
+	if name == "" {
+		return false
+	}
+	owner := strAt(doc, "Owner")
+	if owner != "" {
+		owner = strAt(doc, "OwnerType") + "/" + owner
+	}
+	p.heading(0, "POLICY DOCUMENT")
+	p.fields(0, []field{
+		{"Policy", name},
+		{"Owner", owner},
+		{"ARN", strAt(doc, "PolicyArn")},
+		{"Default version", strAt(doc, "DefaultVersionId")},
+	})
+	p.gap()
+	writeDescribedPolicy(p, 0, doc)
 	return true
 }
 

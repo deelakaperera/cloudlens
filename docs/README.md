@@ -50,7 +50,7 @@ cloudlens
 | [IAM users](./#iam-users)           | view all IAM users and their associated metadata                      | `iam:u` |
 | [IAM Groups](./#iam-group)          | view all IAM users groups, their users and policies                   | `iam:g` |
 | [IAM Roles](./#iam-roles)           | view all IAM Roles, what they allow and their details                 | `iam:r` |
-| [IAM Policies](./#iam-policies)     | view managed and inline IAM policies in one list                      | `iam:p` |
+| [IAM Policies](./#iam-policies)     | view managed and inline IAM policies, their documents and details     | `iam:p` |
 | [EBS](./#ebs)                       | View all available EBS volumes                                        | `ebs`   |
 | [SQS](./#sqs)                       | view a list of all SQS queues                                         | `sqs`   |
 | [Lambda](./#lambda)                 | view a list of all Lambda functions                                   | `lamda` |
@@ -161,7 +161,7 @@ To access the <mark style="color:blue;">security group</mark> management functio
 
 ### IAM Users
 
-To view <mark style="color:yellow;">IAM users</mark>, enter `iam:u` in the command prompt to display a list of users. Selecting a specific user and pressing `Shift+P` will display their policy. To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
+To view <mark style="color:yellow;">IAM users</mark>, enter `iam:u` in the command prompt to display a list of users. Selecting a specific user and pressing `Shift+P` will display the managed policies attached to them; there, Enter shows the document of a policy and `d` its details. To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
 
 <figure><img src=".gitbook/assets/image (14).png" alt="IAM Users"><figcaption><p>IAM Users</p></figcaption></figure>
 
@@ -169,7 +169,7 @@ To view <mark style="color:yellow;">IAM users</mark>, enter `iam:u` in the comma
 
 ### IAM Group
 
-To view <mark style="color:purple;">IAM groups</mark>, enter `iam:g` in the command prompt to display a list of groups. Select a group and press `d` to display its details: ID, ARN, path, creation date, users, attached managed policies and inline policies with their statements (press `j` to switch to the raw JSON and back). Pressing Enter lists only its users, and `Shift+P` only its attached policies. To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
+To view <mark style="color:purple;">IAM groups</mark>, enter `iam:g` in the command prompt to display a list of groups. Select a group and press `d` to display its details: ID, ARN, path, creation date, users, attached managed policies and inline policies with their statements (press `j` to switch to the raw JSON and back). Pressing Enter lists only its users, and `Shift+P` only its attached managed policies; there, Enter shows the document of a policy and `d` its details. To go back to the previous page, press the escape key. You can also download a CSV file using the `z` command.
 
 <figure><img src=".gitbook/assets/image (20).png" alt="IAM Group"><figcaption><p>IAM Group</p></figcaption></figure>
 
@@ -177,7 +177,7 @@ To view <mark style="color:purple;">IAM groups</mark>, enter `iam:g` in the comm
 
 ### IAM Roles
 
-To view <mark style="color:purple;">IAM roles</mark>, enter `iam:r` in the command prompt and press Enter to display a list of user roles. Select a role and press Enter to see what it allows: the statements of its attached managed policies (default version) and of its inline policies. Press `d`, in the list or on that page, to see its details: ID, ARN, path, description, creation date, maximum session duration, last use, permissions boundary, trust policy and tags. On both pages `j` switches to the raw JSON and back. `Shift+P` lists only the attached policies. To return to the previous page, press the Escape key. To download a CSV file, use the `z` command
+To view <mark style="color:purple;">IAM roles</mark>, enter `iam:r` in the command prompt and press Enter to display a list of user roles. Select a role and press Enter to see what it allows: the statements of its attached managed policies (default version) and of its inline policies, with a notice when it has a permissions boundary, which can limit them. Press `d`, in the list or on that page, to see its details: ID, ARN, path, description, creation date, maximum session duration, last use, permissions boundary, trust policy and tags. On both pages `j` switches to the raw JSON and back. `Shift+P` lists only the attached managed policies; there, Enter shows the document of a policy and `d` its details. To return to the previous page, press the Escape key. To download a CSV file, use the `z` command
 
 <figure><img src=".gitbook/assets/image (8).png" alt="IAM Role Page"><figcaption><p>IAM Role Page</p></figcaption></figure>
 
@@ -185,7 +185,7 @@ To view <mark style="color:purple;">IAM roles</mark>, enter `iam:r` in the comma
 
 ### IAM Policies
 
-To view <mark style="color:purple;">IAM policies</mark>, enter `iam:p` in the command prompt. One list shows all customer managed policies, the AWS managed policies in use (attached to a user, group or role, or set as a permissions boundary), and the inline policies of all users, groups and roles. The `Type` column tells them apart: `Customer`, `AWS` or `Inline`. `Attached-To` shows the owner of an inline policy, for example `role/app`, and for a managed policy the number of users, groups and roles it is attached to, plus the number that use it as their permissions boundary. IAM keeps no creation date for inline policies. The list needs the `iam:GetAccountAuthorizationDetails` permission. To download a CSV file, use the `z` command.
+To view <mark style="color:purple;">IAM policies</mark>, enter `iam:p` in the command prompt. One list shows all customer managed policies, the AWS managed policies in use (attached to a user, group or role, or set as a permissions boundary), and the inline policies of all users, groups and roles. The `Type` column tells them apart: `Customer`, `AWS` or `Inline`. `Attached-To` shows the owner of an inline policy, for example `role/app`, and for a managed policy the number of users, groups and roles it is attached to, plus the number that use it as their permissions boundary. IAM keeps no creation date for inline policies. Select a policy and press Enter to see its document (the default version of a managed policy). Press `d`, in the list or on that page, to see its details: type, ARN, ID, path, description, default version, dates, tags and the users, groups and roles that use it; for an inline policy, its owner. On both pages `j` switches to the raw JSON and back. The list needs the `iam:GetAccountAuthorizationDetails` permission. To download a CSV file, use the `z` command.
 
 ### EBS
 

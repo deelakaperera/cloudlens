@@ -78,7 +78,7 @@ cloudlens aws --localstack --port 4000
 ## Features
 
 ### AWS
-For AWS Cloudlens supports viewing EC2 instances, S3 buckets, EBS volumes, VPCs, SQS queues, Lambda functions, Amazon MQ brokers (with their web console URL), RDS DB instances and their backups (DB and cluster snapshots), CloudFront (CDN) distributions, EKS clusters and their managed node groups, Subnets, Security Groups, IAM groups (with their users and policies), IAM roles (with what they allow and their details), and IAM policies (managed and inline in one list). 
+For AWS Cloudlens supports viewing EC2 instances, S3 buckets, EBS volumes, VPCs, SQS queues, Lambda functions, Amazon MQ brokers (with their web console URL), RDS DB instances and their backups (DB and cluster snapshots), CloudFront (CDN) distributions, EKS clusters and their managed node groups, Subnets, Security Groups, IAM groups (with their users and policies), IAM roles (with what they allow and their details), and IAM policies (managed and inline in one list, with their documents and details). 
 ### GCP
 For GCP Cloudlens supports viewing VM instances, Storage buckets, Disks, Snapshots, Images.
 

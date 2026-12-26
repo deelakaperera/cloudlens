@@ -15,7 +15,7 @@ func TestIamRolePolicyRender(t *testing.T) {
 	err := iamRolePolicy.Render(resp, "iamRolePolicy", &r)
 
 	assert.Nil(t, err)
-	assert.Equal(t, "iamRolePolicy", r.ID)
+	assert.Equal(t, resp.PolicyArn, r.ID)
 
 	e := Fields{"arn:aws:iam:00000000000:policy/Buddy-ec2-policy", "Buddy-ec2-policy"}
 	assert.Equal(t, e, r.Fields[0:])

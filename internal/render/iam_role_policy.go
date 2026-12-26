@@ -23,7 +23,8 @@ func (irp IamRolePloicy) Render(o interface{}, ns string, row *Row) error {
 		return fmt.Errorf("expected usrPolicy, but got %T", o)
 	}
 
-	row.ID = ns
+	// The aws.IAMPolicyKey of a managed policy, which Enter and d describe.
+	row.ID = usrPolicy.PolicyArn
 	row.Fields = Fields{
 		usrPolicy.PolicyArn,
 		usrPolicy.PolicyName,

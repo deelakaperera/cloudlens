@@ -3,6 +3,7 @@ package aws
 import (
 	"testing"
 
+	awsV2 "github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -83,5 +84,109 @@ func TestIAMPolicyKey(t *testing.T) {
 	for _, s := range []string{"", "logs", "role/app", "role//logs", "role/app/", "role/a/b/c", "policy/app/logs"} {
 		_, err := ParseIAMPolicyKey(s)
 		assert.Error(t, err, "%q", s)
+	}
+}
+
+func TestGetIAMPolicyDescription(t *testing.T) {
+	const arn = "arn:aws:iam::000000000000:policy/eng/read"
+	policy := func(boundaries string) string {
+		return `<Policy><PolicyName>read</PolicyName><PolicyId>ANPA1</PolicyId><Arn>` + arn + `</Arn><Path>/eng/</Path>` +
+			`<DefaultVersionId>v2</DefaultVersionId><AttachmentCount>3</AttachmentCount><PermissionsBoundaryUsageCount>` + boundaries + `</PermissionsBoundaryUsageCount>` +
+			`<Description>a &lt; b</Description><CreateDate>2024-05-06T07:08:09Z</CreateDate><UpdateDate>2024-06-07T08:09:10Z</UpdateDate>` +
+			`<Tags><member><Key>team</Key><Value>x</Value></member></Tags></Policy>`
+	}
+	const want = `"Type": "Customer", "Policy": {"PolicyName": "read", "PolicyId": "ANPA1", "Arn": "` + arn + `", "Path": "/eng/",
+		"DefaultVersionId": "v2", "AttachmentCount": 3, "IsAttachable": false, "Description": "a < b",
+		"CreateDate": "2024-05-06T07:08:09Z", "UpdateDate": "2024-06-07T08:09:10Z", "Tags": [{"Key": "team", "Value": "x"}], `
+	const attached, boundary = "ListEntitiesForPolicy|" + arn + "|PermissionsPolicy", "ListEntitiesForPolicy|" + arn + "|PermissionsBoundary"
+
+	raw, err := GetIAMPolicyDescription(iamStub{
+		"GetPolicy|" + arn: policy("1"),
+		attached: `<PolicyUsers><member><UserName>bob</UserName><UserId>AIDA1</UserId></member></PolicyUsers>` +
+			`<PolicyRoles><member><RoleName>app</RoleName><RoleId>AROA1</RoleId></member></PolicyRoles>` + iamMore,
+		attached + "|m2": `<PolicyRoles><member><RoleName>ops</RoleName><RoleId>AROA2</RoleId></member></PolicyRoles>` + iamLast,
+		boundary:         "!AccessDenied",
+	}.config(t), arn)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{`+want+`"PermissionsBoundaryUsageCount": 1},
+		"AttachedTo": {"PolicyUsers": [{"UserName": "bob", "UserId": "AIDA1"}], "PolicyGroups": [],
+			"PolicyRoles": [{"RoleName": "app", "RoleId": "AROA1"}, {"RoleName": "ops", "RoleId": "AROA2"}]},
+		"BoundaryOfError": "AccessDenied: not authorized"}`, raw)
+
+	// A failed page is an error, not a shorter list. No boundary uses, no call.
+	raw, err = GetIAMPolicyDescription(iamStub{
+		"GetPolicy|" + arn: policy("0"),
+		attached:           `<PolicyUsers><member><UserName>bob</UserName></member></PolicyUsers>` + iamMore,
+		attached + "|m2":   "!AccessDenied",
+	}.config(t), arn)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{`+want+`"PermissionsBoundaryUsageCount": 0},
+		"AttachedTo": null, "AttachedToError": "AccessDenied: not authorized"}`, raw)
+
+	_, err = GetIAMPolicyDescription(iamStub{"GetPolicy|" + arn: "!NoSuchEntity"}.config(t), arn)
+	assert.ErrorContains(t, err, "NoSuchEntity")
+	_, err = GetIAMPolicyDescription(iamStub{"GetPolicy|" + arn: ""}.config(t), arn)
+	assert.ErrorContains(t, err, "not found")
+
+	raw, err = GetIAMPolicyDescription(iamStub{}.config(t), "group/devs/logs")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"Type": "Inline", "PolicyName": "logs", "OwnerType": "group", "Owner": "devs"}`, raw)
+	_, err = GetIAMPolicyDescription(iamStub{}.config(t), "logs")
+	assert.ErrorContains(t, err, "invalid IAM policy key")
+}
+
+func TestGetIAMPolicyDocument(t *testing.T) {
+	const (
+		arn = "arn:aws:iam::aws:policy/service-role/Read"
+		doc = `<PolicyDocument>%7B%22Resource%22%3A%22a+b%2Fc%26d%22%7D</PolicyDocument>`
+	)
+	uu := map[string]struct {
+		stub     iamStub
+		id, want string
+	}{
+		"managed": {iamStub{
+			"GetPolicy|" + arn:                `<Policy><DefaultVersionId>v7</DefaultVersionId></Policy>`,
+			"GetPolicyVersion|" + arn + "|v7": `<PolicyVersion><VersionId>v7</VersionId><Document>%7B%22a%22%3A1%7D</Document></PolicyVersion>`,
+		}, arn, `{"PolicyName": "Read", "PolicyArn": "` + arn + `", "DefaultVersionId": "v7", "PolicyDocument": {"a": 1}}`},
+		"managed_denied": {iamStub{"GetPolicy|" + arn: "!AccessDenied"}, arn,
+			`{"PolicyName": "Read", "PolicyArn": "` + arn + `", "DefaultVersionId": "", "PolicyDocument": null, "PolicyDocumentError": "AccessDenied: not authorized"}`},
+		"user": {iamStub{"GetUserPolicy|logs": doc}, "user/bob/logs",
+			`{"OwnerType": "user", "Owner": "bob", "PolicyName": "logs", "PolicyDocument": {"Resource": "a+b/c&d"}}`},
+		"group": {iamStub{"GetGroupPolicy|logs": doc}, "group/devs/logs",
+			`{"OwnerType": "group", "Owner": "devs", "PolicyName": "logs", "PolicyDocument": {"Resource": "a+b/c&d"}}`},
+		"role_denied": {iamStub{"GetRolePolicy|logs": "!AccessDenied"}, "role/app/logs",
+			`{"OwnerType": "role", "Owner": "app", "PolicyName": "logs", "PolicyDocument": null, "PolicyDocumentError": "AccessDenied: not authorized"}`},
+	}
+	for k, u := range uu {
+		t.Run(k, func(t *testing.T) {
+			raw, err := GetIAMPolicyDocument(u.stub.config(t), u.id)
+			require.NoError(t, err)
+			assert.JSONEq(t, u.want, raw)
+		})
+	}
+	_, err := GetIAMPolicyDocument(iamStub{}.config(t), "logs")
+	assert.ErrorContains(t, err, "invalid IAM policy key")
+}
+
+// The Shift+P lists read every page, and a failed page fails the list.
+func TestGetPoliciesOfPrincipals(t *testing.T) {
+	lists := map[string]func(awsV2.Config) (any, error){
+		"ListAttachedUserPolicies":  func(c awsV2.Config) (any, error) { return GetPoliciesOfUser(c, "x") },
+		"ListAttachedGroupPolicies": func(c awsV2.Config) (any, error) { return GetPoliciesOfGrp(c, "x") },
+		"ListAttachedRolePolicies":  func(c awsV2.Config) (any, error) { return GetPoliciesOfRoles(c, "x") },
+	}
+	want := map[string]any{
+		"ListAttachedUserPolicies":  []IAMUSerPolicyResponse{{"arn:one", "one"}, {"arn:two", "two"}},
+		"ListAttachedGroupPolicies": []IAMUSerGroupPolicyResponse{{"arn:one", "one"}, {"arn:two", "two"}},
+		"ListAttachedRolePolicies":  []IamRolePolicyResponse{{"arn:one", "one"}, {"arn:two", "two"}},
+	}
+	for action, list := range lists {
+		t.Run(action, func(t *testing.T) {
+			got, err := list(iamStub{action: iamAttached("one") + iamMore, action + "|m2": iamAttached("two") + iamLast}.config(t))
+			require.NoError(t, err)
+			assert.Equal(t, want[action], got)
+			_, err = list(iamStub{action: iamAttached("one") + iamMore, action + "|m2": "!AccessDenied"}.config(t))
+			assert.ErrorContains(t, err, "AccessDenied")
+		})
 	}
 }
