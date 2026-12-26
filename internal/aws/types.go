@@ -62,6 +62,20 @@ type IAMUSerGroupPolicyResponse struct {
 	PolicyName string
 }
 
+// IAMPolicyResp is a managed or inline IAM policy.
+type IAMPolicyResp struct {
+	Key        IAMPolicyKey
+	PolicyName string
+	Type       string // IAMPolicyCustomer, IAMPolicyAWS or IAMPolicyInline.
+	// Attached and Boundaries count the principals that a managed policy is
+	// attached to and is the permissions boundary of.
+	Attached   int
+	Boundaries int
+	// CreationTime is empty for an inline policy, for which IAM keeps no date,
+	// and "?" when it could not be read.
+	CreationTime string
+}
+
 type IamRoleResp struct {
 	RoleId       string
 	RoleName     string

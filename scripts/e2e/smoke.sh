@@ -67,6 +67,7 @@ check subnet   ""        "Subnet-Id" "10.42.1.0/24" "cl-e2e-subnet"
 check iam-user iam:u     "User-Name" "cl-e2e-alice" "cl-e2e-bob"
 check iam-group iam:g    "Group-Name" "cl-e2e-devs"
 check iam-role iam:r     "Role-Name" "cl-e2e-lambda-role"
+check iam-policy iam:p   "Policy-Name" "ReadOnlyAccess" "AWSLambdaBasicExecutionRole"
 check lambda   lambda    "Function-Name" "cl-e2e-hello" "cl-e2e-lambda-role"
 check sqs      sqs       "Messages-Available" "cl-e2e-orders" "cl-e2e-billing" "cl-e2e-zeta-events" "cl-e2e-jobs.fifo"
 

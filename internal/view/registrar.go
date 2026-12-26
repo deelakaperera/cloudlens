@@ -34,6 +34,9 @@ func coreViewers(vv MetaViewers) {
 	vv[internal.LowercaseIamRole] = MetaViewer{
 		viewerFn: NewIamRole,
 	}
+	vv[internal.LowercaseIamPolicy] = MetaViewer{
+		viewerFn: NewIamPolicy,
+	}
 	vv[internal.LowercaseEc2Snapshot] = MetaViewer{
 		viewerFn: NewEC2S,
 	}

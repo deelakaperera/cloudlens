@@ -55,6 +55,10 @@ var Registry = map[string]ResourceMeta{
 		DAO:      &dao.IamRolePloicy{},
 		Renderer: &render.IamRolePloicy{},
 	},
+	internal.LowercaseIamPolicy: {
+		DAO:      &dao.IamPolicy{},
+		Renderer: &render.IamPolicy{},
+	},
 	// The Enter page of a role: a describe target only, so it has no alias.
 	internal.RolePermissions: {
 		DAO:      &dao.IamRolePermissions{},

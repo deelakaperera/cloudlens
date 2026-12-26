@@ -50,6 +50,7 @@ cloudlens
 | [IAM users](./#iam-users)           | view all IAM users and their associated metadata                      | `iam:u` |
 | [IAM Groups](./#iam-group)          | view all IAM users groups, their users and policies                   | `iam:g` |
 | [IAM Roles](./#iam-roles)           | view all IAM Roles, what they allow and their details                 | `iam:r` |
+| [IAM Policies](./#iam-policies)     | view managed and inline IAM policies in one list                      | `iam:p` |
 | [EBS](./#ebs)                       | View all available EBS volumes                                        | `ebs`   |
 | [SQS](./#sqs)                       | view a list of all SQS queues                                         | `sqs`   |
 | [Lambda](./#lambda)                 | view a list of all Lambda functions                                   | `lamda` |
@@ -181,6 +182,10 @@ To view <mark style="color:purple;">IAM roles</mark>, enter `iam:r` in the comma
 <figure><img src=".gitbook/assets/image (8).png" alt="IAM Role Page"><figcaption><p>IAM Role Page</p></figcaption></figure>
 
 <figure><img src=".gitbook/assets/image (18).png" alt="IAM Role Policy Page"><figcaption><p>IAM Role Policy Page</p></figcaption></figure>
+
+### IAM Policies
+
+To view <mark style="color:purple;">IAM policies</mark>, enter `iam:p` in the command prompt. One list shows all customer managed policies, the AWS managed policies in use (attached to a user, group or role, or set as a permissions boundary), and the inline policies of all users, groups and roles. The `Type` column tells them apart: `Customer`, `AWS` or `Inline`. `Attached-To` shows the owner of an inline policy, for example `role/app`, and for a managed policy the number of users, groups and roles it is attached to, plus the number that use it as their permissions boundary. IAM keeps no creation date for inline policies. The list needs the `iam:GetAccountAuthorizationDetails` permission. To download a CSV file, use the `z` command.
 
 ### EBS
 

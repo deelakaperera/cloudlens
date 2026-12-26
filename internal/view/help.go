@@ -124,6 +124,10 @@ func (h *Help) showServices() model.MenuHints {
 				Description: "View IAM User group",
 			},
 			{
+				Mnemonic:    "iam:p",
+				Description: "View IAM policies (managed and inline)",
+			},
+			{
 				Mnemonic:    "sg",
 				Description: "View Security Group",
 			},
